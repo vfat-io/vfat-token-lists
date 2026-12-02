@@ -10,6 +10,7 @@ import {
   RpcError,
   addedTokens,
   checkToken,
+  describeRevert,
   classifyRoundTrip,
   main,
   discoverPairs,
@@ -478,6 +479,7 @@ test('main --all audits every listed token and writes a report', async () => {
   assert.equal(code, 1);
   assert.match(output, /::error::TAX on chain 8453 .*\(500 bps fee\)/);
   assert.match(output, /Audited 2 tokens: \{"inconclusive:no-holder":1,"restricted":1\}/);
+  assert.match(output, /^progress 2 2$/m);
   const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
   assert.deepEqual(report.map(({ symbol, status, feeBps: fee }) => [symbol, status, fee]), [
     ['TAX', 'restricted', 500],
@@ -516,4 +518,27 @@ test('a wallet whose round trip reverts is not retried one way', async () => {
   assert.equal(result.status, 'restricted');
   assert.match(result.reason, /^transfer reverted/);
   assert.equal(result.feeBps, undefined);
+});
+
+test('a pair whose round trip reverts but whose buy leg is clean is inconclusive, not restricted', async () => {
+  const rpc = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000n },
+    logs: [],
+    roundTrip: () => {
+      throw new RpcError('eth_call: execution reverted', { code: 3, data: '0x' });
+    },
+    oneWay: (holder, amount) => amount,
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'inconclusive');
+  assert.match(result.reason, /round trip through the pair reverted.*received the full amount/);
+});
+
+test('describeRevert decodes Error(string) and shortens other revert data', () => {
+  const message = Buffer.from('HP: BUY_FAILED').toString('hex');
+  const data = `0x08c379a0${word(32)}${word(14)}${message.padEnd(64, '0')}`;
+  assert.equal(describeRevert(data), 'Error: HP: BUY_FAILED');
+  assert.equal(describeRevert(`0x08c379a0${word(32)}`), `0x08c379a0${word(32)}`);
+  assert.equal(describeRevert(`0xdeadbeef${word(1)}${word(2)}`).length, 74);
 });

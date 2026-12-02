@@ -163,6 +163,28 @@ export function isExecutionRevert(error) {
 
 // ---------- ABI helpers ----------
 
+const ERROR_STRING_SELECTOR = '0x08c379a0';
+
+// Error(string) revert data decoded to its message; any other revert data shortened to its first word.
+export function describeRevert(data) {
+  const hex = String(data).toLowerCase();
+  if (hex.startsWith(ERROR_STRING_SELECTOR) && hex.length >= 10 + 128) {
+    try {
+      const body = hex.slice(10);
+      const offset = Number(BigInt(`0x${body.slice(0, 64)}`)) * 2;
+      const length = Number(BigInt(`0x${body.slice(offset, offset + 64)}`)) * 2;
+      const bytes = body.slice(offset + 64, offset + 64 + length);
+      if (bytes.length === length) {
+        const message = Buffer.from(bytes, 'hex').toString('utf8').replace(/[^\x20-\x7e]/g, '?');
+        return `Error: ${message.slice(0, 200)}`;
+      }
+    } catch {
+      // fall through to the raw prefix
+    }
+  }
+  return hex.slice(0, 74);
+}
+
 function word(value) {
   return BigInt(value).toString(16).padStart(64, '0');
 }
@@ -386,7 +408,7 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
       if (collateralError && await getAaveReserve?.()) {
         return { status: 'collateral-limited', reason: `Aave holder collateral validation: ${collateralError}`, holder, amount };
       }
-      const data = revertData ? ` (${revertData.slice(0, 74)})` : '';
+      const data = revertData ? ` (${describeRevert(revertData)})` : '';
       if (options.oneWayOnRevert) {
         // Tokens that convert collected fees by swapping through their own pair call that pair
         // during a sell. Under the probe the pair runs probe code, so the sell leg reverts even
@@ -401,6 +423,17 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
             amount,
             received: buy,
             sendFeeBps: feeBps(amount, buy),
+          };
+        }
+        if (buy !== undefined) {
+          // The buy leg delivered in full. The revert may come from the probe code standing in
+          // for the pair (a token that swaps through its own pair on a sell), so it proves nothing.
+          return {
+            status: 'inconclusive',
+            reason: `the round trip through the pair reverted${data}, but the recipient received the full amount out of the pair`,
+            holder,
+            amount,
+            received: buy,
           };
         }
       }
@@ -600,8 +633,17 @@ export async function main(
   };
 
   let failures = 0;
+  let done = 0;
   const report = [];
   await mapConcurrent(tokens, concurrency, async (token) => {
+    await checkOne(token);
+    done += 1;
+    if (audit && (done % 25 === 0 || done === tokens.length)) {
+      console.log(`progress ${done} ${tokens.length}`);
+    }
+  });
+
+  async function checkOne(token) {
     const label = token.symbol
       ? `${token.symbol} on chain ${token.chainId} (${token.address})`
       : `${token.address} on chain ${token.chainId}`;
@@ -638,7 +680,7 @@ export async function main(
     } else if (!audit) {
       console.log(`${label}: transfers work`);
     }
-  });
+  }
 
   if (audit) {
     const counts = {};
