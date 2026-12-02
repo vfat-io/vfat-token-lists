@@ -534,11 +534,12 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
       let probeOptions = options;
       if (pool) {
         const amount = pairProbeAmount(balance, options.poolProbeBps ?? DEFAULTS.poolProbeBps);
-        if (amount < MIN_MEASURABLE_PAIR_AMOUNT) {
+        const minimum = minMeasurableAmount(options.toleranceBps);
+        if (amount < minimum) {
           probes.push({
             status: 'inconclusive',
             code: 'pair-too-small',
-            reason: `the pair holds ${balance} base units, too few to measure a fee to 1 bps with at most 1% of them`,
+            reason: `the pair holds ${balance} base units; a probe of at most 1% of them (${amount}) is below the ${minimum} needed to resolve the ${options.toleranceBps} bps tolerance`,
             holder,
             amount,
             pool,
@@ -576,11 +577,9 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         probes,
       };
     }
-    // A pair too small to measure is covered when another pair of the token passed the round trip;
-    // otherwise it stays unresolved. A wallet transfer never covers a pair.
-    const pairPassed = probes.some((probe) => probe.pool && probe.status === 'safe');
-    const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive'
-      && !(probe.code === 'pair-too-small' && pairPassed));
+    // Every pair is judged on its own probe: a transfer that passed in one pool or wallet says
+    // nothing about another pool, so any unmeasured pair leaves the token unresolved.
+    const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive');
     if (unresolvedPair) {
       // A clean wallet transfer says nothing about a sell into the pair, so it cannot clear the token.
       return {
@@ -614,11 +613,16 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
 
 // Pair probe sizing. A pair is probed with poolProbeBps of its balance. When that is under
 // PAIR_PROBE_TARGET base units, the amount is raised toward the target but never above
-// PAIR_PROBE_MAX_BPS of the balance. Below MIN_MEASURABLE_PAIR_AMOUNT a fee cannot be measured to
-// 1 bps, so the pair is not probed and stays visible as unresolved.
+// PAIR_PROBE_MAX_BPS of the balance. A probe smaller than minMeasurableAmount cannot tell a fee
+// above the tolerance from rounding, so such a pair is not probed and stays unresolved.
 export const PAIR_PROBE_TARGET = 1_000_000n;
 export const PAIR_PROBE_MAX_BPS = 100n;
-export const MIN_MEASURABLE_PAIR_AMOUNT = 10_000n;
+
+// The smallest amount at which the tolerance is at least one base unit.
+export function minMeasurableAmount(toleranceBps) {
+  const bps = BigInt(toleranceBps);
+  return bps > 0n ? (10_000n + bps - 1n) / bps : PAIR_PROBE_TARGET;
+}
 
 export function pairProbeAmount(balance, probeBps) {
   const amount = (balance * BigInt(probeBps)) / 10_000n;

@@ -63,8 +63,9 @@ the AMM factories listed in `scripts/transfer-probe/pair-sources.json` and probe
 the pair itself: moving tokens out of the pair is a buy and returning them is a sell. Pairs are
 probed with 0.1% of their balance, so per-transaction caps do not hide the fee. When that is
 under 1,000,000 base units, the amount is raised toward 1,000,000 but never above 1% of the
-pair's balance. A pair whose 1% is under 10,000 base units cannot be measured to 1 bps, so it is
-not probed and stays unresolved, unless another pair of the token passed. The measured fee is
+pair's balance. Every pair is judged on its own probe. A pair whose 1% is too small to resolve the
+tolerance (under 1,000 base units at the default 10 bps) is not probed and stays unresolved,
+whatever other pairs or wallets show. The measured fee is
 reported in basis points, together with the pair probe that measured it.
 
 While the probe stands in for a pair, the pair's own code is kept at a separate address and every
