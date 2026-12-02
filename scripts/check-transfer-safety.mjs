@@ -532,10 +532,19 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
     const probes = [];
     for (const { holder, balance, pool } of balances) {
       let probeOptions = options;
-      if (pool && balance < MIN_PAIR_PROBE_AMOUNT) {
-        continue;
-      }
       if (pool) {
+        const amount = pairProbeAmount(balance, options.poolProbeBps ?? DEFAULTS.poolProbeBps);
+        if (amount < MIN_MEASURABLE_PAIR_AMOUNT) {
+          probes.push({
+            status: 'inconclusive',
+            code: 'pair-too-small',
+            reason: `the pair holds ${balance} base units, too few to measure a fee to 1 bps with at most 1% of them`,
+            holder,
+            amount,
+            pool,
+          });
+          continue;
+        }
         let pairCode;
         try {
           const code = await rpc('eth_getCode', [holder, block]);
@@ -543,27 +552,10 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         } catch (error) {
           errors.push(`code of pair ${holder} could not be read: ${error?.message ?? error}`);
         }
-        const bps = options.poolProbeBps ?? DEFAULTS.poolProbeBps;
-        const probeAmount = (balance * BigInt(bps)) / 10_000n;
-        probeOptions = {
-          ...options,
-          pair: true,
-          pairCode,
-          ...(probeAmount < MIN_PAIR_PROBE_AMOUNT ? { probeAmount: MIN_PAIR_PROBE_AMOUNT } : { probeBps: bps }),
-        };
+        probeOptions = { ...options, pair: true, pairCode, probeAmount: amount };
       }
       const probe = await probeHolder(rpc, address, holder, balance, block, probeOptions, getAaveReserve);
       probes.push(pool ? { ...probe, pool } : probe);
-    }
-    if (probes.length === 0) {
-      return {
-        status: 'inconclusive',
-        code: errors.length > 0 ? 'incomplete' : 'no-holder',
-        reason: `every pair holds less than ${MIN_PAIR_PROBE_AMOUNT} base units, too little to measure a fee`,
-        ...(errors.length > 0 ? { errors } : {}),
-        pairs,
-        probes,
-      };
     }
     // Report the pair probe with the highest measured fee, so the reason, the fee and the probe
     // that measured it always agree; otherwise the first restricted pair, then any holder.
@@ -584,7 +576,11 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         probes,
       };
     }
-    const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive');
+    // A pair too small to measure is covered when another pair of the token passed the round trip;
+    // otherwise it stays unresolved. A wallet transfer never covers a pair.
+    const pairPassed = probes.some((probe) => probe.pool && probe.status === 'safe');
+    const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive'
+      && !(probe.code === 'pair-too-small' && pairPassed));
     if (unresolvedPair) {
       // A clean wallet transfer says nothing about a sell into the pair, so it cannot clear the token.
       return {
@@ -596,7 +592,12 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         probes,
       };
     }
-    if (errors.length > 0 && probes.some((probe) => probe.status === 'safe')) {
+    for (const probe of probes) {
+      if (!probe.pool && probe.status === 'inconclusive') {
+        errors.push(`holder ${probe.holder} could not be probed: ${probe.reason}`);
+      }
+    }
+    if (errors.length > 0) {
       return { ...incomplete(), block, pairs, probes };
     }
     if (probes.some((probe) => probe.status === 'safe')) {
@@ -605,15 +606,28 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
     if (probes.some((probe) => probe.status === 'collateral-limited')) {
       return { status: 'restricted', reason: 'no successful round trip after Aave holder collateral checks', probes };
     }
-    return { status: 'inconclusive', reason: probes[0].reason, probes };
+    return { status: 'inconclusive', code: 'incomplete', reason: probes[0].reason, probes };
   } catch (error) {
-    return { status: 'inconclusive', reason: error?.message ?? String(error), probes: [] };
+    return { status: 'inconclusive', code: 'incomplete', reason: error?.message ?? String(error), probes: [] };
   }
 }
 
-// A pair is probed with at least this many base units, so a fee is measured to better than
-// 0.01 bps; a pair holding less is too small to measure and is skipped.
-export const MIN_PAIR_PROBE_AMOUNT = 1_000_000n;
+// Pair probe sizing. A pair is probed with poolProbeBps of its balance. When that is under
+// PAIR_PROBE_TARGET base units, the amount is raised toward the target but never above
+// PAIR_PROBE_MAX_BPS of the balance. Below MIN_MEASURABLE_PAIR_AMOUNT a fee cannot be measured to
+// 1 bps, so the pair is not probed and stays visible as unresolved.
+export const PAIR_PROBE_TARGET = 1_000_000n;
+export const PAIR_PROBE_MAX_BPS = 100n;
+export const MIN_MEASURABLE_PAIR_AMOUNT = 10_000n;
+
+export function pairProbeAmount(balance, probeBps) {
+  const amount = (balance * BigInt(probeBps)) / 10_000n;
+  if (amount >= PAIR_PROBE_TARGET) {
+    return amount;
+  }
+  const cap = (balance * PAIR_PROBE_MAX_BPS) / 10_000n;
+  return cap < PAIR_PROBE_TARGET ? (cap > amount ? cap : amount) : PAIR_PROBE_TARGET;
+}
 
 // ---------- CLI ----------
 

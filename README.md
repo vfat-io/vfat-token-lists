@@ -61,9 +61,11 @@ Many fee-on-transfer tokens tax only transfers into or out of their trading pair
 wallet-to-wallet transfers look clean. The check therefore also looks up the token's pairs in
 the AMM factories listed in `scripts/transfer-probe/pair-sources.json` and probes each one as
 the pair itself: moving tokens out of the pair is a buy and returning them is a sell. Pairs are
-probed with 0.1% of their balance and at least 1,000,000 base units, so per-transaction caps do
-not hide the fee and the fee is measured precisely. Pairs holding less are skipped. The measured
-fee is reported in basis points, together with the pair probe that measured it.
+probed with 0.1% of their balance, so per-transaction caps do not hide the fee. When that is
+under 1,000,000 base units, the amount is raised toward 1,000,000 but never above 1% of the
+pair's balance. A pair whose 1% is under 10,000 base units cannot be measured to 1 bps, so it is
+not probed and stays unresolved, unless another pair of the token passed. The measured fee is
+reported in basis points, together with the pair probe that measured it.
 
 While the probe stands in for a pair, the pair's own code is kept at a separate address and every
 call the probe does not handle is forwarded to it, against the pair's storage. A token that reads
@@ -78,8 +80,8 @@ their transfers cannot be verified:
 
 - a token with no holder and no pair to probe;
 - a token with an unresolved pair, even when a wallet transfer succeeds;
-- a token for which an RPC read failed, so that a holder or pair may have been missed. Rerun the
-  check.
+- a token for which an RPC read or probe failed, including the initial block read, so that a
+  holder or pair may have been missed. Rerun the check.
 
 The sample is bounded; a passing result does not establish safety for pools outside it.
 

@@ -15,6 +15,7 @@ import {
   main,
   discoverPairs,
   feeBps,
+  pairProbeAmount,
   rpcUrlsFromEnv,
   supportsStateOverride,
 } from '../scripts/check-transfer-safety.mjs';
@@ -655,7 +656,7 @@ test('describeRevert decodes Error(string) and shortens other revert data', () =
   assert.equal(describeRevert(`0xdeadbeef${word(1)}${word(2)}`).length, 74);
 });
 
-test('the reported fee comes from the pair probe that measured it, and dust pairs are skipped', async () => {
+test('the reported fee comes from the pair probe that measured it, and dust pairs are not probed', async () => {
   const OTHER = '0x00000000000000000000000000000000000000ba';
   const DUST = '0x00000000000000000000000000000000000000bb';
   const QUOTE2 = '0x00000000000000000000000000000000000000e2';
@@ -681,29 +682,84 @@ test('the reported fee comes from the pair probe that measured it, and dust pair
   assert.equal(result.evidence.holder, OTHER);
   assert.equal(result.evidence.amount, 2_000_000n);
   assert.match(result.reason, new RegExp(`pair ${OTHER}: recipient received`));
-  assert.equal(result.probes.some((probe) => probe.holder === DUST), false, 'a dust pair is not probed');
+  const dust = result.probes.find((probe) => probe.holder === DUST);
+  assert.equal(dust.code, 'pair-too-small', 'a dust pair is recorded but not probed');
+  assert.equal(dust.received, undefined);
 });
 
-test('a pair whose 0.1% probe would be below the minimum is probed with the minimum amount', async () => {
-  const amounts = [];
-  const rpc = fakeRpc({
+test('pair probe sizing raises small probes toward the target, capped at 1% of the pair', () => {
+  assert.equal(pairProbeAmount(10_000_000_000n, 10), 10_000_000n, '0.1% when that reaches the target');
+  assert.equal(pairProbeAmount(500_000_000n, 10), 1_000_000n, 'raised to the target when 1% allows it');
+  // A pair holding 1,093,074 units is probed with 1% of it, not 91%.
+  assert.equal(pairProbeAmount(1_093_074n, 10), 10_930n);
+  assert.equal(pairProbeAmount(900_000n, 10), 9_000n);
+});
+
+test('a funded pair too small to measure stays unresolved; a clean wallet does not clear it', async () => {
+  const listed = { chainId: 8453, address: '0x00000000000000000000000000000000000000dd', symbol: 'OLD' };
+  const added = { chainId: 8453, address: TOKEN, symbol: 'SMALL' };
+  const root = await gitFixture([listed], [listed, added]);
+  const makeRpc = () => fakeRpc({
     pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
-    balances: { [PAIR]: 5_000_000n },
-    logs: [],
-    roundTrip: (holder, amount) => {
-      amounts.push(amount);
-      return [amount, amount];
-    },
+    balances: { [PAIR]: 900_000n, [USER]: 5_000_000n },
+    logs: [{ topics: [TRANSFER_TOPIC, topic(USER), topic(QUOTE)] }],
+    roundTrip: (holder, amount) => (holder === PAIR ? [amount - amount / 10n, amount] : [amount, amount]),
   });
-  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  const { code, output } = await captureLog(() =>
+    main(['--base', 'HEAD'], { rootDir: root, env: { RPC_URL_8453: 'http://fake' }, makeRpc, pairSources: { 8453: SOURCES } }),
+  );
+  assert.equal(code, 1);
+  assert.match(output, /::error::SMALL .* could not be checked: TestSwap pair .* too few to measure a fee/);
+  assert.doesNotMatch(output, /SMALL.*transfers work/);
+});
+
+test('a pair too small to measure is covered by another pair of the token that passed', async () => {
+  const OTHER = '0x00000000000000000000000000000000000000ba';
+  const QUOTE2 = '0x00000000000000000000000000000000000000e2';
+  const lookup = (quote) => `0xe6a43905${TOKEN.slice(2).padStart(64, '0')}${quote.slice(2).padStart(64, '0')}`;
+  const rpc = fakeRpc({
+    pairs: { [lookup(QUOTE)]: BigInt(PAIR), [lookup(QUOTE2)]: BigInt(OTHER) },
+    balances: { [PAIR]: 1_000_000_000n, [OTHER]: 50n },
+    logs: [],
+    roundTrip: (holder, amount) => [amount, amount],
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, { ...SOURCES, quoteTokens: [QUOTE, QUOTE2] });
   assert.equal(result.status, 'safe');
-  assert.deepEqual(amounts, [1_000_000n]);
+});
+
+test('RPC failures on a balance read or a holder probe fail the listing as incomplete', async () => {
+  const listed = { chainId: 8453, address: '0x00000000000000000000000000000000000000dd', symbol: 'OLD' };
+  const added = { chainId: 8453, address: TOKEN, symbol: 'FLAKY' };
+  const root = await gitFixture([listed], [listed, added]);
+  const OTHER = '0x00000000000000000000000000000000000000ba';
+  const makeRpc = () => fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000_000n, [OTHER]: 5_000_000n },
+    logs: [{ topics: [TRANSFER_TOPIC, topic(OTHER), topic(QUOTE)] }],
+    fail: (method, data) => method === 'eth_call' && (
+      data === `${SELECTORS.balanceOf}${PAIR.slice(2).padStart(64, '0')}` || data?.startsWith(SELECTORS.probeRoundTrip)
+    ),
+    roundTrip: (holder, amount) => [amount, amount],
+  });
+  const { code, output } = await captureLog(() =>
+    main(['--base', 'HEAD'], { rootDir: root, env: { RPC_URL_8453: 'http://fake' }, makeRpc, pairSources: { 8453: SOURCES } }),
+  );
+  assert.equal(code, 1);
+  assert.match(output, /::error::FLAKY .* could not be checked: \d+ read\(s\) failed/);
+});
+
+test('an RPC failure on the initial block read fails the listing as incomplete', async () => {
+  const rpc = fakeRpc({ fail: (method) => method === 'eth_blockNumber', roundTrip: (h, a) => [a, a] });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'inconclusive');
+  assert.equal(result.code, 'incomplete');
 });
 
 test('a token whose only pairs are dust is not reported safe', async () => {
   const rpc = fakeRpc({ pairs: { [PAIR_LOOKUP]: BigInt(PAIR) }, balances: { [PAIR]: 999_999n }, logs: [], roundTrip: (h, a) => [a, a] });
   const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
   assert.equal(result.status, 'inconclusive');
-  assert.equal(result.code, 'no-holder');
-  assert.match(result.reason, /too little to measure/);
+  assert.equal(result.code, 'pair-unresolved');
+  assert.match(result.reason, /too few to measure/);
 });
+
