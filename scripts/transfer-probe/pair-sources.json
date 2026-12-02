@@ -1,0 +1,87 @@
+{
+  "_comment": "AMM factories and quote tokens used to find a token's trading pairs, so the transfer-safety check can probe a transfer out of and back into each pair. Many fee-on-transfer tokens tax only transfers that touch their pairs, so a wallet-to-wallet transfer cannot detect them. kind v2 = getPair(tokenA, tokenB); kind solidly = getPool(tokenA, tokenB, stable) for both stable values.",
+  "1": {
+    "factories": [
+      { "name": "Uniswap V2", "kind": "v2", "address": "0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f" },
+      { "name": "SushiSwap", "kind": "v2", "address": "0xc0aee478e3658e2610c5f7a4a2e1777ce9e4f2ac" }
+    ],
+    "quoteTokens": [
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "0xdac17f958d2ee523a2206206994597c13d831ec7"
+    ]
+  },
+  "10": {
+    "factories": [
+      { "name": "Uniswap V2", "kind": "v2", "address": "0x0c3c1c532f1e39edf36be9fe0be1410313e074bf" },
+      { "name": "Velodrome V2", "kind": "solidly", "address": "0xf1046053aa5682b4f9a81b5481394da16be5ff5a" }
+    ],
+    "quoteTokens": [
+      "0x4200000000000000000000000000000000000006",
+      "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+      "0x7f5c764cbc14f9669b88837ca1490cca17c31607",
+      "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58"
+    ]
+  },
+  "56": {
+    "factories": [
+      { "name": "PancakeSwap V2", "kind": "v2", "address": "0xca143ce32fe78f1f7019d7d551a6402fc5350c73" },
+      { "name": "Biswap", "kind": "v2", "address": "0x858e3312ed3a876947ea49d572a7c42de08af7ee" },
+      { "name": "Uniswap V2", "kind": "v2", "address": "0x8909dc15e40173ff4699343b6eb8132c65e18ec6" }
+    ],
+    "quoteTokens": [
+      "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",
+      "0x55d398326f99059ff775485246999027b3197955",
+      "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
+      "0xe9e7cea3dedca5984780bafc599bd69add087d56"
+    ]
+  },
+  "137": {
+    "factories": [
+      { "name": "QuickSwap", "kind": "v2", "address": "0x5757371414417b8c6caad45baef941abc7d3ab32" },
+      { "name": "SushiSwap", "kind": "v2", "address": "0xc35dadb65012ec5796536bd9864ed8773abc74c4" }
+    ],
+    "quoteTokens": [
+      "0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270",
+      "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+      "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+      "0xc2132d05d31c914a87c6611c10748aeb04b58e8f",
+      "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619"
+    ]
+  },
+  "8453": {
+    "factories": [
+      { "name": "Uniswap V2", "kind": "v2", "address": "0x8909dc15e40173ff4699343b6eb8132c65e18ec6" },
+      { "name": "PancakeSwap V2", "kind": "v2", "address": "0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e" },
+      { "name": "Aerodrome", "kind": "solidly", "address": "0x420dd381b31aef6683db6b902084cb0ffece40da" }
+    ],
+    "quoteTokens": [
+      "0x4200000000000000000000000000000000000006",
+      "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    ]
+  },
+  "42161": {
+    "factories": [
+      { "name": "Uniswap V2", "kind": "v2", "address": "0xf1d7cc64fb4452f05c498126312ebe29f30fbcf9" },
+      { "name": "SushiSwap", "kind": "v2", "address": "0xc35dadb65012ec5796536bd9864ed8773abc74c4" },
+      { "name": "Camelot", "kind": "v2", "address": "0x6eccab422d763ac031210895c81787e87b43a652" }
+    ],
+    "quoteTokens": [
+      "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+      "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8",
+      "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9"
+    ]
+  },
+  "43114": {
+    "factories": [
+      { "name": "Trader Joe V1", "kind": "v2", "address": "0x9ad6c38be94206ca50bb0d90783181662f0cfa10" },
+      { "name": "Pangolin", "kind": "v2", "address": "0xefa94de7a4656d787667c749f7e1223d71e9fd88" }
+    ],
+    "quoteTokens": [
+      "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
+      "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e",
+      "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7"
+    ]
+  }
+}

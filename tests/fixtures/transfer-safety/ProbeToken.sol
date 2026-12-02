@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+interface IFixturePair {
+    function getReserves() external view returns (uint112, uint112, uint32);
+}
+
 // Installed as runtime code by the in-process EVM tests; balances need no deployment transaction.
+// MODE 4 rejects every sell into the pool. MODE 5 is fee-free but reads the pool's reserves on
+// every transfer that touches it, as tokens with swap-back or anti-bot logic do.
 contract ProbeToken {
     uint256 private constant MODE = MODE_VALUE;
     address private constant POOL = address(0xb1);
@@ -11,7 +17,7 @@ contract ProbeToken {
 
     function balanceOf(address account) public view returns (uint256) {
         int256 initial;
-        if (account == POOL) initial = 1000;
+        if (account == POOL) initial = 1_000_000_000;
         if (account == RECIPIENT) initial = 100; // funds an extra sender fee on the return leg
         if (account == address(0xb2)) initial = 2000;
         if (account == address(0xb3)) initial = 3000;
@@ -36,6 +42,11 @@ contract ProbeToken {
     }
 
     function _move(address from, address to, uint256 amount) private {
+        require(!(MODE == 4 && to == POOL), "sells disabled");
+        if (MODE == 5 && (from == POOL || to == POOL)) {
+            (uint112 reserve0,,) = IFixturePair(POOL).getReserves();
+            require(reserve0 == 7, "unexpected reserves");
+        }
         bool extraDebit = (MODE == 1 && from == POOL) || (MODE == 2 && to == POOL);
         bool shortDelivery = MODE == 3 && (from == POOL || to == POOL);
         uint256 fee = amount / 100;
@@ -44,5 +55,15 @@ contract ProbeToken {
         require(balanceOf(from) >= spent, "insufficient balance");
         delta[from] -= int256(spent);
         delta[to] += int256(received);
+    }
+}
+
+// The pool's own code: reserves live in storage slot 0, so they are only readable when the code
+// runs against the pool's storage.
+contract FixturePair {
+    uint256 private reserves;
+
+    function getReserves() external view returns (uint112, uint112, uint32) {
+        return (uint112(reserves), 0, 0);
     }
 }

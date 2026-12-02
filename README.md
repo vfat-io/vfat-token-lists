@@ -55,9 +55,36 @@ transfer without fees. It simulates moving 50% of a holder's balance to a fresh 
 using `eth_call` with a code state override
 (`scripts/transfer-probe/TransferProbe.sol`). Nothing is sent on chain. By default, a revert,
 short delivery, or excess sender debit beyond the 0.1% tolerance on either leg fails the check.
-The probe measures both sides of each transfer, including the `transferFrom` return leg. A chain with no
-configured RPC, or a token with no recent holders, is reported as a warning. This is a bounded
-sample of recent activity; a passing result does not establish safety for unobserved pools.
+The probe measures both sides of each transfer, including the `transferFrom` return leg.
+
+Many fee-on-transfer tokens tax only transfers into or out of their trading pairs, so
+wallet-to-wallet transfers look clean. The check therefore also looks up the token's pairs in
+the AMM factories listed in `scripts/transfer-probe/pair-sources.json` and probes each one as
+the pair itself: moving tokens out of the pair is a buy and returning them is a sell. Pairs are
+probed with 0.1% of their balance, so per-transaction caps do not hide the fee. When that is
+under 1,000,000 base units, the amount is raised toward 1,000,000 but never above 1% of the
+pair's balance. Every pair is judged on its own probe. A pair whose 1% is too small to resolve the
+tolerance (under 1,000 base units at the default 10 bps) is not probed and stays unresolved,
+whatever other pairs or wallets show. The measured fee is
+reported in basis points, together with the pair probe that measured it.
+
+While the probe stands in for a pair, the pair's own code is kept at a separate address and every
+call the probe does not handle is forwarded to it, against the pair's storage. A token that reads
+the pair's reserves, or swaps its collected fees through the pair during a sell, still works. When
+a pair's round trip reverts, the buy leg is measured on its own, and a short buy is reported as a
+fee. A pair whose transfer reverts without a measured shortfall is left unresolved rather than
+restricted: a bare transfer is not a swap, so a token can reject it, for example as a liquidity
+removal, while real swaps work. Pairs are found even for tokens with no recent transfers.
+
+A chain with no configured RPC is reported as a warning. These tokens fail the check, because
+their transfers cannot be verified:
+
+- a token with no holder and no pair to probe;
+- a token with an unresolved pair, even when a wallet transfer succeeds;
+- a token for which an RPC read or probe failed, including the initial block read, so that a
+  holder or pair may have been missed. Rerun the check.
+
+The sample is bounded; a passing result does not establish safety for pools outside it.
 
 For Polygon Aave V3, the checker verifies each aToken against the official Pool at the
 same block as the simulation. A balance difference is attributed to rounding only if every
@@ -70,6 +97,12 @@ Run it locally before adding a token:
 ```bash
 RPC_URL_8453=https://... npm run check-transfer-safety -- --chain-id 8453 --address 0x...
 RPC_URL_8453=https://... npm run check-transfer-safety -- --base origin/master
+```
+
+Audit every token already listed for a chain, probing only their pairs, and write a JSON report:
+
+```bash
+RPC_URL_56=https://... npm run check-transfer-safety -- --chain-id 56 --all --pairs-only --concurrency 6 --report report.json
 ```
 
 CI reads endpoints from the `TRANSFER_PROBE_RPC_URLS` repository secret, a JSON object of chain

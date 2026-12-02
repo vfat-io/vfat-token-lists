@@ -13,6 +13,11 @@ interface IERC20 {
 
 contract TransferProbe {
     uint256 private constant MAGIC = 0x5afe70be;
+    // When the probe stands in for an AMM pair, the checker stores here the address it moved the
+    // pair's original code to. Calls the probe does not handle (getReserves, swap, sync, ...) then
+    // run that code against the pair's own storage, so a token that calls its pair during a
+    // transfer sees the real pair. keccak256("vfat.transfer-probe.forward") - 1.
+    bytes32 private constant FORWARD_SLOT = bytes32(uint256(keccak256("vfat.transfer-probe.forward")) - 1);
 
     function magic() external pure returns (uint256) {
         return MAGIC;
@@ -70,6 +75,19 @@ contract TransferProbe {
         _callOptionalReturn(token, abi.encodeWithSelector(0xa9059cbb, to, amount));
         received = IERC20(token).balanceOf(to) - balanceBefore;
         spent = senderBalanceBefore - IERC20(token).balanceOf(address(this));
+    }
+
+    fallback() external {
+        bytes32 slot = FORWARD_SLOT;
+        assembly {
+            let target := sload(slot)
+            if iszero(target) { revert(0, 0) }
+            calldatacopy(0, 0, calldatasize())
+            let ok := delegatecall(gas(), target, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if iszero(ok) { revert(0, returndatasize()) }
+            return(0, returndatasize())
+        }
     }
 
     function _callOptionalReturn(address token, bytes memory data) private {
