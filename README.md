@@ -55,9 +55,21 @@ transfer without fees. It simulates moving 50% of a holder's balance to a fresh 
 using `eth_call` with a code state override
 (`scripts/transfer-probe/TransferProbe.sol`). Nothing is sent on chain. By default, a revert,
 short delivery, or excess sender debit beyond the 0.1% tolerance on either leg fails the check.
-The probe measures both sides of each transfer, including the `transferFrom` return leg. A chain with no
-configured RPC, or a token with no recent holders, is reported as a warning. This is a bounded
-sample of recent activity; a passing result does not establish safety for unobserved pools.
+The probe measures both sides of each transfer, including the `transferFrom` return leg.
+
+Many fee-on-transfer tokens tax only transfers into or out of their trading pairs, so
+wallet-to-wallet transfers look clean. The check therefore also looks up the token's pairs in
+the AMM factories listed in `scripts/transfer-probe/pair-sources.json` and probes each one as
+the pair itself: moving tokens out of the pair is a buy and returning them is a sell. Pairs are
+probed with 0.1% of their balance, so per-transaction caps do not hide the fee, and the measured
+fee is reported in basis points. Some taxed tokens swap their collected fees through their own
+pair during a sell, which cannot run while the pair carries the probe code; when a pair's round
+trip reverts, the buy leg is measured on its own. Pairs are found even for tokens with no recent
+transfers.
+
+A chain with no configured RPC is reported as a warning. A token with no holder and no pair to
+probe fails the check, because its transfers cannot be verified. The sample is bounded; a
+passing result does not establish safety for pools outside it.
 
 For Polygon Aave V3, the checker verifies each aToken against the official Pool at the
 same block as the simulation. A balance difference is attributed to rounding only if every
@@ -70,6 +82,12 @@ Run it locally before adding a token:
 ```bash
 RPC_URL_8453=https://... npm run check-transfer-safety -- --chain-id 8453 --address 0x...
 RPC_URL_8453=https://... npm run check-transfer-safety -- --base origin/master
+```
+
+Audit every token already listed for a chain, probing only their pairs, and write a JSON report:
+
+```bash
+RPC_URL_56=https://... npm run check-transfer-safety -- --chain-id 56 --all --pairs-only --concurrency 6 --report report.json
 ```
 
 CI reads endpoints from the `TRANSFER_PROBE_RPC_URLS` repository secret, a JSON object of chain

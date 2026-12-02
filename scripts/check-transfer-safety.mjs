@@ -7,9 +7,18 @@
 // override, runs TransferProbe at each holder's address: move 50% of the holder's balance to a
 // fresh address, then pull it back with approve + transferFrom. Nothing is sent on chain.
 //
+// It also looks the token's trading pairs up directly in the AMM factories listed in
+// transfer-probe/pair-sources.json and probes each pair the same way, with a small amount.
+// Many fee-on-transfer tokens tax only transfers into or out of their pairs (buys and sells),
+// so wallet-to-wallet transfers look clean; probing as the pair is what a swap does. A pair is
+// found even when the token has had no recent transfers.
+//
 // RPC endpoints come from TRANSFER_PROBE_RPC_URLS (JSON object of chainId -> URL) or
-// RPC_URL_<chainId>. A chain without an endpoint, or a token whose result cannot be measured,
-// is reported as a warning and does not fail the check.
+// RPC_URL_<chainId>. A chain without an endpoint is reported as a warning. A token with no
+// holder and no pair to probe fails: its transfers cannot be verified.
+//
+// --chain-id <id> --all scans every token already listed for that chain and writes a JSON
+// report (--report <file>), so existing entries can be audited, not only additions.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -32,6 +41,9 @@ const execFileAsync = promisify(execFile);
 
 export const DEFAULTS = {
   probeBps: 5_000,
+  // Pairs are probed with 0.1% of their balance: enough to measure a percentage fee exactly,
+  // small enough to stay under per-transaction caps that would otherwise hide the fee.
+  poolProbeBps: 10,
   toleranceBps: 10,
   logChunkBlocks: 2_000,
   maxLogChunks: 25,
@@ -231,6 +243,63 @@ export async function recentParticipants(rpc, token, latest, options = DEFAULTS)
   return [...seen].slice(0, options.maxBalanceReads);
 }
 
+// ---------- pair discovery ----------
+
+const GET_PAIR = '0xe6a43905'; // getPair(address,address)
+const GET_POOL = '0x79bc57d5'; // getPool(address,address,bool)
+
+export async function loadPairSources() {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'transfer-probe', 'pair-sources.json');
+  const sources = JSON.parse(await fs.readFile(file, 'utf8'));
+  delete sources._comment;
+  return sources;
+}
+
+// The token's pairs against the chain's main quote tokens in each configured factory. Factories
+// return the zero address for a missing pair; a reverting lookup is treated the same way.
+export async function discoverPairs(rpc, token, sources, block) {
+  const pairs = new Map();
+  for (const factory of sources?.factories ?? []) {
+    for (const quote of sources.quoteTokens ?? []) {
+      if (quote.toLowerCase() === token) {
+        continue;
+      }
+      let calls = [];
+      if (factory.kind === 'v2') {
+        calls = [GET_PAIR + addressWord(token) + addressWord(quote)];
+      } else if (factory.kind === 'solidly') {
+        calls = [0, 1].map((stable) => GET_POOL + addressWord(token) + addressWord(quote) + word(stable));
+      }
+      for (const data of calls) {
+        let value;
+        try {
+          [value] = decodeWords(await rpc('eth_call', [{ to: factory.address, data }, block]));
+        } catch (error) {
+          if (isExecutionRevert(error)) {
+            continue;
+          }
+          throw error;
+        }
+        if (value) {
+          const pair = `0x${value.toString(16).padStart(40, '0')}`;
+          if (!pairs.has(pair)) {
+            pairs.set(pair, factory.name);
+          }
+        }
+      }
+    }
+  }
+  return [...pairs].map(([address, source]) => ({ address, source }));
+}
+
+// Fee taken on a leg, in basis points with two decimals: 900 means 9%.
+export function feeBps(sent, delivered) {
+  if (sent === 0n || delivered >= sent) {
+    return 0;
+  }
+  return Number(((sent - delivered) * 1_000_000n) / sent) / 100;
+}
+
 export function classifyRoundTrip(amount, { received, returned, spent, spentReturning }, toleranceBps) {
   const minReceived = amount - (amount * BigInt(toleranceBps)) / 10_000n;
   if (received < minReceived) {
@@ -249,6 +318,21 @@ export function classifyRoundTrip(amount, { received, returned, spent, spentRetu
     return { status: 'restricted', reason: `transferring back spent ${spentReturning} to send ${received} (sender-paid transfer fee)` };
   }
   return { status: 'safe', reason: 'both transfer legs stayed within tolerance' };
+}
+
+// One transfer from the holder to a fresh address; returns the amount received, or undefined
+// when it cannot be measured.
+async function probeOneWay(rpc, token, holder, amount, block) {
+  try {
+    const result = await rpc('eth_call', [
+      { to: holder, data: SELECTORS.probe + addressWord(token) + addressWord(PROBE_RECIPIENT) + word(amount) },
+      block,
+      { [holder]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE }, [PROBE_RECIPIENT]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE } },
+    ]);
+    return decodeWords(result)[0];
+  } catch {
+    return undefined;
+  }
 }
 
 export async function probeHolder(rpc, token, holder, balance, block, options = DEFAULTS, getAaveReserve) {
@@ -286,7 +370,15 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
         return { status: 'safe', reason: 'both transfer legs matched Aave scaled-balance rounding', holder, amount };
       }
     }
-    return { ...classification, holder, amount };
+    return {
+      ...classification,
+      holder,
+      amount,
+      received,
+      returned,
+      sendFeeBps: feeBps(amount, received),
+      returnFeeBps: feeBps(received, returned),
+    };
   } catch (error) {
     if (isExecutionRevert(error)) {
       const revertData = typeof error.data === 'string' ? error.data : '';
@@ -295,26 +387,47 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
         return { status: 'collateral-limited', reason: `Aave holder collateral validation: ${collateralError}`, holder, amount };
       }
       const data = revertData ? ` (${revertData.slice(0, 74)})` : '';
+      if (options.oneWayOnRevert) {
+        // Tokens that convert collected fees by swapping through their own pair call that pair
+        // during a sell. Under the probe the pair runs probe code, so the sell leg reverts even
+        // though it works on chain. The buy leg out of the pair does not swap, so it still
+        // measures the fee.
+        const buy = await probeOneWay(rpc, token, holder, amount, block);
+        if (buy !== undefined && buy < amount - (amount * BigInt(options.toleranceBps)) / 10_000n) {
+          return {
+            status: 'restricted',
+            reason: `recipient received ${buy} of ${amount} out of the pair (fee-on-transfer); the round trip reverted${data}`,
+            holder,
+            amount,
+            received: buy,
+            sendFeeBps: feeBps(amount, buy),
+          };
+        }
+      }
       return { status: 'restricted', reason: `transfer reverted${data}`, holder, amount };
     }
     return { status: 'inconclusive', reason: error?.message ?? String(error), holder, amount };
   }
 }
 
-// Probe every funded holder in the bounded participant sample, largest first. A smaller pool
-// must not be displaced by larger fee-exempt wallets. One restricted result fails the token.
-export async function checkToken(rpc, token, options = DEFAULTS) {
+// Probe every funded holder in the bounded participant sample, largest first, plus every pair
+// the configured factories report. A smaller pool must not be displaced by larger fee-exempt
+// wallets. One restricted result fails the token. With options.pairsOnly the log scan is
+// skipped and only the pairs are probed, which keeps a full-list audit fast.
+export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
   const address = token.address.toLowerCase();
   try {
     const latest = BigInt(await rpc('eth_blockNumber', []));
     const block = `0x${latest.toString(16)}`;
-    const participants = await recentParticipants(rpc, address, latest, options);
+    const pairs = await discoverPairs(rpc, address, pairSources, block);
+    const pairSource = new Map(pairs.map(({ address: pair, source }) => [pair, source]));
+    const participants = options.pairsOnly ? [] : await recentParticipants(rpc, address, latest, options);
     const balances = [];
-    for (const holder of participants) {
+    for (const holder of new Set([...pairSource.keys(), ...participants])) {
       try {
         const balance = await balanceOf(rpc, address, holder, block);
         if (balance > 0n) {
-          balances.push({ holder, balance });
+          balances.push({ holder, balance, pool: pairSource.get(holder) });
         }
       } catch {
         // A holder whose balance cannot be read is simply not probed.
@@ -322,19 +435,32 @@ export async function checkToken(rpc, token, options = DEFAULTS) {
     }
     balances.sort((a, b) => (a.balance === b.balance ? 0 : a.balance > b.balance ? -1 : 1));
     if (balances.length === 0) {
-      return { status: 'inconclusive', reason: 'no holder with a balance found in recent Transfer logs', probes: [] };
+      const reason = pairs.length > 0
+        ? `none of its ${pairs.length} pair(s) holds a balance and no recent holder was found`
+        : options.pairsOnly
+          ? 'no pair found in the configured factories'
+          : 'no holder with a balance found in recent Transfer logs and no pair found in the configured factories';
+      return { status: 'inconclusive', code: 'no-holder', reason, pairs, probes: [] };
     }
     let aaveReserve;
     const getAaveReserve = token.chainId === 137
       ? () => aaveReserve ??= polygonAaveReserve(rpc, address, block)
       : undefined;
     const probes = [];
-    for (const { holder, balance } of balances) {
-      probes.push(await probeHolder(rpc, address, holder, balance, block, options, getAaveReserve));
+    for (const { holder, balance, pool } of balances) {
+      const probeOptions = pool
+        ? { ...options, probeBps: options.poolProbeBps ?? DEFAULTS.poolProbeBps, oneWayOnRevert: true }
+        : options;
+      const probe = await probeHolder(rpc, address, holder, balance, block, probeOptions, getAaveReserve);
+      probes.push(pool ? { ...probe, pool } : probe);
     }
-    const restricted = probes.find((probe) => probe.status === 'restricted');
+    const restricted = probes.find((probe) => probe.status === 'restricted' && probe.pool)
+      ?? probes.find((probe) => probe.status === 'restricted');
     if (restricted) {
-      return { status: 'restricted', reason: restricted.reason, probes };
+      const where = restricted.pool ? `${restricted.pool} pair ${restricted.holder}: ` : '';
+      const fee = Math.max(0, ...probes.filter((probe) => probe.pool && probe.status === 'restricted')
+        .map((probe) => Math.max(probe.sendFeeBps ?? 0, probe.returnFeeBps ?? 0)));
+      return { status: 'restricted', reason: `${where}${restricted.reason}`, ...(fee > 0 ? { feeBps: fee } : {}), block, pairs, probes };
     }
     if (probes.some((probe) => probe.status === 'safe')) {
       return { status: 'safe', reason: 'a sampled holder completed both transfer legs', probes };
@@ -393,9 +519,12 @@ function parseArgs(argv) {
 function printUsage() {
   console.log('Usage: node scripts/check-transfer-safety.mjs --base <git-ref>');
   console.log('       node scripts/check-transfer-safety.mjs --chain-id 8453 --address 0x...');
+  console.log('       node scripts/check-transfer-safety.mjs --chain-id 56 --all [--pairs-only] [--concurrency 8] [--report out.json]');
   console.log('');
   console.log('Checks tokens added to tokenLists/ since <git-ref> (or one token) by simulating a');
-  console.log('transfer from real holders. Exits 1 when a token is transfer-restricted.');
+  console.log('transfer from real holders and from the token\'s AMM pairs. Exits 1 when a token is');
+  console.log('transfer-restricted or has nothing to probe. --all audits every token already listed');
+  console.log('for a chain, prints the restricted ones and exits 1 if any is restricted.');
   console.log('RPC: TRANSFER_PROBE_RPC_URLS=\'{"8453":"https://..."}\' or RPC_URL_8453=https://...');
 }
 
@@ -403,17 +532,43 @@ function isZeroRef(ref) {
   return /^0+$/.test(String(ref));
 }
 
-export async function main(argv = process.argv.slice(2), { env = process.env, rootDir, makeRpc = createRpc } = {}) {
+function jsonSafe(value) {
+  return JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
+}
+
+async function mapConcurrent(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+export async function main(
+  argv = process.argv.slice(2),
+  { env = process.env, rootDir, makeRpc = createRpc, pairSources: injectedPairSources } = {},
+) {
   const args = parseArgs(argv);
   if (args.help) {
     printUsage();
     return 0;
   }
   const root = rootDir ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const audit = Boolean(args.all);
 
   let tokens;
   if (args.address) {
     tokens = [{ chainId: Number(args['chain-id']), address: String(args.address).toLowerCase(), symbol: '' }];
+  } else if (audit && args['chain-id']) {
+    const chainId = Number(args['chain-id']);
+    const list = (await readListsInWorkingTree(root))[String(chainId)] ?? [];
+    tokens = list.map((token) => ({ chainId, address: String(token.address).toLowerCase(), symbol: token.symbol }));
   } else if (args.base && typeof args.base === 'string') {
     if (isZeroRef(args.base)) {
       console.log('No base commit (new branch); nothing to compare.');
@@ -426,43 +581,77 @@ export async function main(argv = process.argv.slice(2), { env = process.env, ro
   }
 
   if (tokens.length === 0) {
-    console.log('No tokens added; nothing to check.');
+    console.log(audit ? 'No tokens listed for that chain.' : 'No tokens added; nothing to check.');
     return 0;
   }
 
+  const options = { ...DEFAULTS, pairsOnly: Boolean(args['pairs-only']) };
+  const concurrency = Number(args.concurrency ?? (audit ? 8 : 1)) || 1;
+  const pairSources = injectedPairSources ?? await loadPairSources();
   const urls = rpcUrlsFromEnv(env);
   const rpcs = new Map();
+  const chainRpc = async (chainId) => {
+    if (!rpcs.has(chainId)) {
+      const url = urls[chainId];
+      const rpc = url ? makeRpc(url) : undefined;
+      rpcs.set(chainId, { rpc, url, overrides: rpc ? await supportsStateOverride(rpc) : false });
+    }
+    return rpcs.get(chainId);
+  };
+
   let failures = 0;
-  for (const token of tokens) {
+  const report = [];
+  await mapConcurrent(tokens, concurrency, async (token) => {
     const label = token.symbol
       ? `${token.symbol} on chain ${token.chainId} (${token.address})`
       : `${token.address} on chain ${token.chainId}`;
-    const url = urls[token.chainId];
+    const { rpc, url, overrides } = await chainRpc(token.chainId);
     if (!url) {
       console.log(`::warning::Transfer safety not checked for ${label}: no RPC configured for chain ${token.chainId}`);
-      continue;
+      report.push({ ...token, status: 'unchecked', reason: 'no RPC configured' });
+      return;
     }
-    if (!rpcs.has(token.chainId)) {
-      const rpc = makeRpc(url);
-      rpcs.set(token.chainId, { rpc, overrides: await supportsStateOverride(rpc) });
-    }
-    const { rpc, overrides } = rpcs.get(token.chainId);
     if (!overrides) {
       console.log(`::warning::Transfer safety not checked for ${label}: the chain ${token.chainId} RPC does not support eth_call state overrides`);
-      continue;
+      report.push({ ...token, status: 'unchecked', reason: 'RPC does not support state overrides' });
+      return;
     }
-    const result = await checkToken(rpc, token);
-    for (const probe of result.probes) {
-      console.log(`  ${label}: holder ${probe.holder} amount ${probe.amount} -> ${probe.status}: ${probe.reason}`);
+    const result = await checkToken(rpc, token, options, pairSources[String(token.chainId)]);
+    report.push({ ...token, ...jsonSafe(result) });
+    if (!audit) {
+      for (const probe of result.probes) {
+        const where = probe.pool ? `${probe.pool} pair` : 'holder';
+        console.log(`  ${label}: ${where} ${probe.holder} amount ${probe.amount} -> ${probe.status}: ${probe.reason}`);
+      }
     }
     if (result.status === 'restricted') {
       failures += 1;
-      console.log(`::error::${label} failed the transfer safety check: ${result.reason}. Do not list it.`);
+      const fee = result.feeBps ? ` (${result.feeBps} bps fee)` : '';
+      console.log(`::error::${label} failed the transfer safety check${fee}: ${result.reason}. Do not list it.`);
+    } else if (result.status === 'inconclusive' && result.code === 'no-holder' && !audit) {
+      failures += 1;
+      console.log(`::error::${label} could not be checked: ${result.reason}. Its transfers cannot be verified.`);
     } else if (result.status === 'inconclusive') {
-      console.log(`::warning::Transfer safety inconclusive for ${label}: ${result.reason}`);
-    } else {
+      if (!audit) {
+        console.log(`::warning::Transfer safety inconclusive for ${label}: ${result.reason}`);
+      }
+    } else if (!audit) {
       console.log(`${label}: transfers work`);
     }
+  });
+
+  if (audit) {
+    const counts = {};
+    for (const entry of report) {
+      const key = entry.code ? `${entry.status}:${entry.code}` : entry.status;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    const sorted = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+    console.log(`Audited ${report.length} tokens: ${JSON.stringify(sorted)}`);
+  }
+  if (args.report && typeof args.report === 'string') {
+    report.sort((a, b) => a.address.localeCompare(b.address));
+    await fs.writeFile(args.report, `${JSON.stringify(report, null, 2)}\n`);
   }
   return failures > 0 ? 1 : 0;
 }

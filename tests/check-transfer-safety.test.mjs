@@ -12,6 +12,8 @@ import {
   checkToken,
   classifyRoundTrip,
   main,
+  discoverPairs,
+  feeBps,
   rpcUrlsFromEnv,
   supportsStateOverride,
 } from '../scripts/check-transfer-safety.mjs';
@@ -33,7 +35,8 @@ function topic(address) {
 
 // A fake JSON-RPC node. `roundTrip(holder, amount)` decides what the probe does at each holder:
 // return the balance deltas, or throw an RpcError to simulate a revert.
-function fakeRpc({ balances, roundTrip, overrides = true, logs, read } = {}) {
+// `pairs` maps a factory lookup's calldata prefix (selector + token + quote) to the pair it returns.
+function fakeRpc({ balances, roundTrip, overrides = true, logs, read, pairs = {}, oneWay } = {}) {
   const calls = [];
   const rpc = async (method, params) => {
     calls.push({ method, params });
@@ -56,9 +59,16 @@ function fakeRpc({ balances, roundTrip, overrides = true, logs, read } = {}) {
         }
         return `0x${word(0x5afe70be)}`;
       }
+      if (data.startsWith('0xe6a43905') || data.startsWith('0x79bc57d5')) {
+        const pair = Object.entries(pairs).find(([prefix]) => data.startsWith(prefix))?.[1];
+        return `0x${word(pair ?? 0n)}`;
+      }
       if (data.startsWith(SELECTORS.balanceOf)) {
         const holder = `0x${data.slice(-40)}`;
         return `0x${word(balances?.[holder] ?? 0n)}`;
+      }
+      if (data.startsWith(SELECTORS.probe) && oneWay) {
+        return `0x${word(oneWay(to, BigInt(`0x${data.slice(-64)}`)))}`;
       }
       if (data.startsWith(SELECTORS.probeRoundTrip)) {
         const amount = BigInt(`0x${data.slice(-64)}`);
@@ -356,4 +366,154 @@ test('main warns but passes when no RPC is configured for the chain', async () =
   const { code, output } = await captureLog(() => main(['--base', 'HEAD'], { rootDir: root, env: {} }));
   assert.equal(code, 0);
   assert.match(output, /::warning::Transfer safety not checked for NEW/);
+});
+
+// ---------- pair probing ----------
+
+const QUOTE = '0x00000000000000000000000000000000000000e1';
+const FACTORY = '0x00000000000000000000000000000000000000f1';
+const PAIR = '0x00000000000000000000000000000000000000b9';
+const SOURCES = { factories: [{ name: 'TestSwap', kind: 'v2', address: FACTORY }], quoteTokens: [QUOTE] };
+const PAIR_LOOKUP = `0xe6a43905${TOKEN.slice(2).padStart(64, '0')}${QUOTE.slice(2).padStart(64, '0')}`;
+
+function addressWordOf(address) {
+  return `0x${address.slice(2).padStart(64, '0')}`;
+}
+
+test('feeBps reports the taken share in basis points', () => {
+  assert.equal(feeBps(1000n, 1000n), 0);
+  assert.equal(feeBps(1000n, 910n), 900);
+  assert.equal(feeBps(3n, 2n), 3333.33);
+  assert.equal(feeBps(0n, 0n), 0);
+});
+
+test('discoverPairs asks each factory for the pair against each quote token', async () => {
+  const rpc = fakeRpc({ pairs: { [PAIR_LOOKUP]: BigInt(PAIR) } });
+  assert.deepEqual(await discoverPairs(rpc, TOKEN, SOURCES, 'latest'), [{ address: PAIR, source: 'TestSwap' }]);
+  const solidly = { factories: [{ name: 'Velo', kind: 'solidly', address: FACTORY }], quoteTokens: [QUOTE] };
+  const lookups = [];
+  const counting = async (method, params) => {
+    lookups.push(params[0].data);
+    return addressWordOf('0x0000000000000000000000000000000000000000');
+  };
+  assert.deepEqual(await discoverPairs(counting, TOKEN, solidly, 'latest'), []);
+  assert.equal(lookups.length, 2, 'both stable and volatile pools are looked up');
+  assert.ok(lookups.every((data) => data.startsWith('0x79bc57d5')));
+});
+
+test('a fee charged only on pair transfers is caught even when wallet transfers are clean', async () => {
+  const probedAmounts = {};
+  const rpc = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000n, [USER]: 5_000_000n },
+    logs: [{ topics: [TRANSFER_TOPIC, topic(USER), topic(QUOTE)] }],
+    roundTrip: (holder, amount) => {
+      probedAmounts[holder] = amount;
+      // 9% on the buy out of the pair and on the sell back into it, as floor(x * 9 / 100) like
+      // the real token computes it; wallets move freely.
+      if (holder !== PAIR) {
+        return [amount, amount];
+      }
+      const received = amount - (amount * 9n) / 100n;
+      return [received, received - (received * 9n) / 100n];
+    },
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'restricted');
+  assert.equal(result.feeBps, 900);
+  assert.match(result.reason, /^TestSwap pair 0x0+b9: recipient received/);
+  assert.equal(probedAmounts[PAIR], 1_000n, 'pairs are probed with 0.1% of their balance');
+  assert.equal(probedAmounts[USER], 2_500_000n, 'wallets keep the 50% probe');
+});
+
+test('a token with no recent transfers is still probed through its pair', async () => {
+  const rpc = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000n },
+    logs: [],
+    roundTrip: (holder, amount) => [amount, amount],
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'safe');
+  assert.equal(result.probes[0].pool, 'TestSwap');
+});
+
+test('pairsOnly skips the log scan', async () => {
+  const rpc = fakeRpc({ pairs: { [PAIR_LOOKUP]: BigInt(PAIR) }, balances: { [PAIR]: 1_000_000n }, roundTrip: (h, a) => [a, a] });
+  await checkToken(rpc, { chainId: 56, address: TOKEN }, { ...DEFAULTS, pairsOnly: true }, SOURCES);
+  assert.equal(rpc.calls.filter(({ method }) => method === 'eth_getLogs').length, 0);
+});
+
+test('main fails an added token that has no holder and no pair to probe', async () => {
+  const listed = { chainId: 8453, address: '0x00000000000000000000000000000000000000dd', symbol: 'OLD' };
+  const added = { chainId: 8453, address: TOKEN, symbol: 'GHOST' };
+  const root = await gitFixture([listed], [listed, added]);
+  const makeRpc = () => fakeRpc({ logs: [], roundTrip: (h, a) => [a, a] });
+  const { code, output } = await captureLog(() =>
+    main(['--base', 'HEAD'], { rootDir: root, env: { RPC_URL_8453: 'http://fake' }, makeRpc, pairSources: { 8453: SOURCES } }),
+  );
+  assert.equal(code, 1);
+  assert.match(output, /::error::GHOST on chain 8453 .* could not be checked: no holder with a balance found in recent Transfer logs and no pair found/);
+});
+
+test('main --all audits every listed token and writes a report', async () => {
+  const taxed = { chainId: 8453, address: TOKEN, symbol: 'TAX' };
+  const clean = { chainId: 8453, address: '0x00000000000000000000000000000000000000dd', symbol: 'OK' };
+  const root = await gitFixture([taxed, clean], [taxed, clean]);
+  const reportPath = path.join(root, 'report.json');
+  const makeRpc = () => fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000n },
+    logs: [],
+    roundTrip: (holder, amount) => {
+      const received = amount - (amount * 5n) / 100n;
+      return [received, received - (received * 5n) / 100n];
+    },
+  });
+  const { code, output } = await captureLog(() =>
+    main(['--chain-id', '8453', '--all', '--pairs-only', '--report', reportPath], {
+      rootDir: root, env: { RPC_URL_8453: 'http://fake' }, makeRpc, pairSources: { 8453: SOURCES },
+    }),
+  );
+  assert.equal(code, 1);
+  assert.match(output, /::error::TAX on chain 8453 .*\(500 bps fee\)/);
+  assert.match(output, /Audited 2 tokens: \{"inconclusive:no-holder":1,"restricted":1\}/);
+  const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
+  assert.deepEqual(report.map(({ symbol, status, feeBps: fee }) => [symbol, status, fee]), [
+    ['TAX', 'restricted', 500],
+    ['OK', 'inconclusive', undefined],
+  ]);
+});
+
+test('a pair whose sell leg reverts under the probe still reports the fee measured on the buy', async () => {
+  const rpc = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000n },
+    logs: [],
+    roundTrip: () => {
+      throw new RpcError('eth_call: execution reverted', { code: 3, data: '0x' });
+    },
+    oneWay: (holder, amount) => amount - (amount * 9n) / 100n,
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'restricted');
+  assert.equal(result.feeBps, 900);
+  assert.match(result.reason, /received 910 of 1000 out of the pair \(fee-on-transfer\); the round trip reverted/);
+});
+
+test('a wallet whose round trip reverts is not retried one way', async () => {
+  const rpc = fakeRpc({
+    balances: { [USER]: 1_000_000n },
+    logs: [{ topics: [TRANSFER_TOPIC, topic(USER), topic(QUOTE)] }],
+    roundTrip: () => {
+      throw new RpcError('eth_call: execution reverted', { code: 3, data: '0x' });
+    },
+    oneWay: () => {
+      throw new Error('one-way probe must not run for wallets');
+    },
+  });
+  const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(result.status, 'restricted');
+  assert.match(result.reason, /^transfer reverted/);
+  assert.equal(result.feeBps, undefined);
 });
