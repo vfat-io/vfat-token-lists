@@ -26,7 +26,9 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AAVE_COLLATERAL_ERRORS, matchesAaveRounding, polygonAaveReserve } from './transfer-probe/aave.mjs';
 import {
+  FORWARD_SLOT,
   OVERRIDE_SUPPORT_PROBE_ADDRESS,
+  PAIR_CODE_ADDRESS,
   OVERRIDE_SUPPORT_SPENDER_ADDRESS,
   OVERRIDE_SUPPORT_VIA_ADDRESS,
   PROBE_RECIPIENT,
@@ -278,8 +280,9 @@ export async function loadPairSources() {
 }
 
 // The token's pairs against the chain's main quote tokens in each configured factory. Factories
-// return the zero address for a missing pair; a reverting lookup is treated the same way.
-export async function discoverPairs(rpc, token, sources, block) {
+// return the zero address for a missing pair; a reverting lookup is treated the same way. A lookup
+// that fails for another reason (an RPC error) is recorded in `errors` and the rest still run.
+export async function discoverPairs(rpc, token, sources, block, errors = []) {
   const pairs = new Map();
   for (const factory of sources?.factories ?? []) {
     for (const quote of sources.quoteTokens ?? []) {
@@ -297,10 +300,10 @@ export async function discoverPairs(rpc, token, sources, block) {
         try {
           [value] = decodeWords(await rpc('eth_call', [{ to: factory.address, data }, block]));
         } catch (error) {
-          if (isExecutionRevert(error)) {
-            continue;
+          if (!isExecutionRevert(error)) {
+            errors.push(`${factory.name} pair lookup failed: ${error?.message ?? error}`);
           }
-          throw error;
+          continue;
         }
         if (value) {
           const pair = `0x${value.toString(16).padStart(40, '0')}`;
@@ -342,23 +345,39 @@ export function classifyRoundTrip(amount, { received, returned, spent, spentRetu
   return { status: 'safe', reason: 'both transfer legs stayed within tolerance' };
 }
 
-// One transfer from the holder to a fresh address; returns the amount received, or undefined
-// when it cannot be measured.
-async function probeOneWay(rpc, token, holder, amount, block) {
+// State overrides for a probe at `holder`. With `pairCode`, the pair's original code moves to
+// PAIR_CODE_ADDRESS and the probe forwards every call it does not handle there, so the token can
+// still call the pair (getReserves, swap, ...) while the probe stands in for it.
+function probeOverrides(holder, pairCode, extra = []) {
+  const overrides = { [holder]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE } };
+  if (pairCode) {
+    overrides[holder].stateDiff = { [FORWARD_SLOT]: `0x${word(BigInt(PAIR_CODE_ADDRESS))}` };
+    overrides[PAIR_CODE_ADDRESS] = { code: pairCode };
+  }
+  for (const address of extra) {
+    overrides[address] = { code: TRANSFER_PROBE_RUNTIME_BYTECODE };
+  }
+  return overrides;
+}
+
+// One transfer from the holder to a fresh address. Returns { received } when it completed,
+// { reverted } when the token reverted it, or undefined when it could not be measured.
+async function probeOneWay(rpc, token, holder, amount, block, pairCode) {
   try {
     const result = await rpc('eth_call', [
       { to: holder, data: SELECTORS.probe + addressWord(token) + addressWord(PROBE_RECIPIENT) + word(amount) },
       block,
-      { [holder]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE }, [PROBE_RECIPIENT]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE } },
+      probeOverrides(holder, pairCode, [PROBE_RECIPIENT]),
     ]);
-    return decodeWords(result)[0];
-  } catch {
-    return undefined;
+    const [received] = decodeWords(result);
+    return received === undefined ? undefined : { received };
+  } catch (error) {
+    return isExecutionRevert(error) ? { reverted: typeof error.data === 'string' ? error.data : '' } : undefined;
   }
 }
 
 export async function probeHolder(rpc, token, holder, balance, block, options = DEFAULTS, getAaveReserve) {
-  let amount = (balance * BigInt(options.probeBps)) / 10_000n;
+  let amount = options.probeAmount ?? (balance * BigInt(options.probeBps)) / 10_000n;
   if (amount === 0n) {
     amount = balance;
   }
@@ -374,11 +393,7 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
           word(amount),
       },
       block,
-      {
-        [holder]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE },
-        [PROBE_RECIPIENT]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE },
-        [PROBE_SPENDER]: { code: TRANSFER_PROBE_RUNTIME_BYTECODE },
-      },
+      probeOverrides(holder, options.pairCode, [PROBE_RECIPIENT, PROBE_SPENDER]),
     ]);
     const [received, returned, spent, spentReturning] = decodeWords(result);
     if ([received, returned, spent, spentReturning].some((value) => value === undefined)) {
@@ -409,33 +424,46 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
         return { status: 'collateral-limited', reason: `Aave holder collateral validation: ${collateralError}`, holder, amount };
       }
       const data = revertData ? ` (${describeRevert(revertData)})` : '';
-      if (options.oneWayOnRevert) {
-        // Tokens that convert collected fees by swapping through their own pair call that pair
-        // during a sell. Under the probe the pair runs probe code, so the sell leg reverts even
-        // though it works on chain. The buy leg out of the pair does not swap, so it still
-        // measures the fee.
-        const buy = await probeOneWay(rpc, token, holder, amount, block);
-        if (buy !== undefined && buy < amount - (amount * BigInt(options.toleranceBps)) / 10_000n) {
+      if (options.pair) {
+        // A pair's round trip is a buy and then a sell. Measure the buy on its own: a short buy
+        // is a fee whatever made the round trip revert.
+        const buy = await probeOneWay(rpc, token, holder, amount, block, options.pairCode);
+        if (buy?.received !== undefined && buy.received < amount - (amount * BigInt(options.toleranceBps)) / 10_000n) {
           return {
             status: 'restricted',
-            reason: `recipient received ${buy} of ${amount} out of the pair (fee-on-transfer); the round trip reverted${data}`,
+            reason: `recipient received ${buy.received} of ${amount} out of the pair (fee-on-transfer); the round trip reverted${data}`,
             holder,
             amount,
-            received: buy,
-            sendFeeBps: feeBps(amount, buy),
+            received: buy.received,
+            sendFeeBps: feeBps(amount, buy.received),
           };
         }
-        if (buy !== undefined) {
-          // The buy leg delivered in full. The revert may come from the probe code standing in
-          // for the pair (a token that swaps through its own pair on a sell), so it proves nothing.
+        if (buy?.received !== undefined) {
+          // The buy delivered in full and the sell into the pair reverted. That may be a real sell
+          // restriction or an artifact of the simulation, so the pair is left unresolved; checkToken
+          // never reports such a token as safe.
           return {
             status: 'inconclusive',
-            reason: `the round trip through the pair reverted${data}, but the recipient received the full amount out of the pair`,
+            code: 'pair-reverted',
+            reason: `the sell back into the pair reverted${data}, but the recipient received the full amount out of the pair`,
             holder,
             amount,
-            received: buy,
+            received: buy.received,
           };
         }
+        // The buy reverted too. A bare transfer out of a pair is not a swap: no quote token came in
+        // first, so a token that guards against liquidity removal can reject it while real swaps
+        // work. Only a measured shortfall marks a pair restricted; a revert leaves it unresolved.
+        const buyData = buy?.reverted ? ` (${describeRevert(buy.reverted)})` : '';
+        return {
+          status: 'inconclusive',
+          code: 'pair-reverted',
+          reason: buy?.reverted !== undefined
+            ? `transfer out of the pair reverted${buyData}; a swap may still work`
+            : `transfer through the pair reverted${data}, and the buy leg could not be measured`,
+          holder,
+          amount,
+        };
       }
       return { status: 'restricted', reason: `transfer reverted${data}`, holder, amount };
     }
@@ -452,9 +480,20 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
   try {
     const latest = BigInt(await rpc('eth_blockNumber', []));
     const block = `0x${latest.toString(16)}`;
-    const pairs = await discoverPairs(rpc, address, pairSources, block);
+    // Pair discovery and the log scan are independent: an RPC failure in one still lets the other's
+    // holders be probed. Every failed read is recorded, and a token with failed reads is never
+    // reported safe, because the holder that would have shown the fee may be the one missed.
+    const errors = [];
+    const pairs = await discoverPairs(rpc, address, pairSources, block, errors);
     const pairSource = new Map(pairs.map(({ address: pair, source }) => [pair, source]));
-    const participants = options.pairsOnly ? [] : await recentParticipants(rpc, address, latest, options);
+    let participants = [];
+    if (!options.pairsOnly) {
+      try {
+        participants = await recentParticipants(rpc, address, latest, options);
+      } catch (error) {
+        errors.push(`Transfer log scan failed: ${error?.message ?? error}`);
+      }
+    }
     const balances = [];
     for (const holder of new Set([...pairSource.keys(), ...participants])) {
       try {
@@ -462,12 +501,23 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         if (balance > 0n) {
           balances.push({ holder, balance, pool: pairSource.get(holder) });
         }
-      } catch {
-        // A holder whose balance cannot be read is simply not probed.
+      } catch (error) {
+        if (!isExecutionRevert(error)) {
+          errors.push(`balance of ${holder} could not be read: ${error?.message ?? error}`);
+        }
       }
     }
     balances.sort((a, b) => (a.balance === b.balance ? 0 : a.balance > b.balance ? -1 : 1));
+    const incomplete = () => ({
+      status: 'inconclusive',
+      code: 'incomplete',
+      reason: `${errors.length} read(s) failed, so not every holder could be checked: ${errors[0]}`,
+      errors,
+    });
     if (balances.length === 0) {
+      if (errors.length > 0) {
+        return { ...incomplete(), pairs, probes: [] };
+      }
       const reason = pairs.length > 0
         ? `none of its ${pairs.length} pair(s) holds a balance and no recent holder was found`
         : options.pairsOnly
@@ -481,19 +531,73 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
       : undefined;
     const probes = [];
     for (const { holder, balance, pool } of balances) {
-      const probeOptions = pool
-        ? { ...options, probeBps: options.poolProbeBps ?? DEFAULTS.poolProbeBps, oneWayOnRevert: true }
-        : options;
+      let probeOptions = options;
+      if (pool && balance < MIN_PAIR_PROBE_AMOUNT) {
+        continue;
+      }
+      if (pool) {
+        let pairCode;
+        try {
+          const code = await rpc('eth_getCode', [holder, block]);
+          pairCode = typeof code === 'string' && code.length > 2 ? code : undefined;
+        } catch (error) {
+          errors.push(`code of pair ${holder} could not be read: ${error?.message ?? error}`);
+        }
+        const bps = options.poolProbeBps ?? DEFAULTS.poolProbeBps;
+        const probeAmount = (balance * BigInt(bps)) / 10_000n;
+        probeOptions = {
+          ...options,
+          pair: true,
+          pairCode,
+          ...(probeAmount < MIN_PAIR_PROBE_AMOUNT ? { probeAmount: MIN_PAIR_PROBE_AMOUNT } : { probeBps: bps }),
+        };
+      }
       const probe = await probeHolder(rpc, address, holder, balance, block, probeOptions, getAaveReserve);
       probes.push(pool ? { ...probe, pool } : probe);
     }
-    const restricted = probes.find((probe) => probe.status === 'restricted' && probe.pool)
+    if (probes.length === 0) {
+      return {
+        status: 'inconclusive',
+        code: errors.length > 0 ? 'incomplete' : 'no-holder',
+        reason: `every pair holds less than ${MIN_PAIR_PROBE_AMOUNT} base units, too little to measure a fee`,
+        ...(errors.length > 0 ? { errors } : {}),
+        pairs,
+        probes,
+      };
+    }
+    // Report the pair probe with the highest measured fee, so the reason, the fee and the probe
+    // that measured it always agree; otherwise the first restricted pair, then any holder.
+    const legFee = (probe) => Math.max(probe.sendFeeBps ?? 0, probe.returnFeeBps ?? 0);
+    const restrictedPairs = probes.filter((probe) => probe.status === 'restricted' && probe.pool);
+    const restricted = [...restrictedPairs].sort((a, b) => legFee(b) - legFee(a))[0]
       ?? probes.find((probe) => probe.status === 'restricted');
     if (restricted) {
       const where = restricted.pool ? `${restricted.pool} pair ${restricted.holder}: ` : '';
-      const fee = Math.max(0, ...probes.filter((probe) => probe.pool && probe.status === 'restricted')
-        .map((probe) => Math.max(probe.sendFeeBps ?? 0, probe.returnFeeBps ?? 0)));
-      return { status: 'restricted', reason: `${where}${restricted.reason}`, ...(fee > 0 ? { feeBps: fee } : {}), block, pairs, probes };
+      const fee = restricted.pool ? legFee(restricted) : 0;
+      return {
+        status: 'restricted',
+        reason: `${where}${restricted.reason}`,
+        ...(fee > 0 ? { feeBps: fee } : {}),
+        evidence: restricted,
+        block,
+        pairs,
+        probes,
+      };
+    }
+    const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive');
+    if (unresolvedPair) {
+      // A clean wallet transfer says nothing about a sell into the pair, so it cannot clear the token.
+      return {
+        status: 'inconclusive',
+        code: 'pair-unresolved',
+        reason: `${unresolvedPair.pool} pair ${unresolvedPair.holder}: ${unresolvedPair.reason}`,
+        block,
+        pairs,
+        probes,
+      };
+    }
+    if (errors.length > 0 && probes.some((probe) => probe.status === 'safe')) {
+      return { ...incomplete(), block, pairs, probes };
     }
     if (probes.some((probe) => probe.status === 'safe')) {
       return { status: 'safe', reason: 'a sampled holder completed both transfer legs', probes };
@@ -507,7 +611,15 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
   }
 }
 
+// A pair is probed with at least this many base units, so a fee is measured to better than
+// 0.01 bps; a pair holding less is too small to measure and is skipped.
+export const MIN_PAIR_PROBE_AMOUNT = 1_000_000n;
+
 // ---------- CLI ----------
+
+// Inconclusive results that fail a listing check: nothing could be probed, a pair's sell could not
+// be cleared, or failed reads left holders unchecked. Rerun the check after an RPC failure.
+const BLOCKING_INCONCLUSIVE = new Set(['no-holder', 'pair-unresolved', 'incomplete']);
 
 export function rpcUrlsFromEnv(env = process.env) {
   const urls = {};
@@ -670,7 +782,7 @@ export async function main(
       failures += 1;
       const fee = result.feeBps ? ` (${result.feeBps} bps fee)` : '';
       console.log(`::error::${label} failed the transfer safety check${fee}: ${result.reason}. Do not list it.`);
-    } else if (result.status === 'inconclusive' && result.code === 'no-holder' && !audit) {
+    } else if (result.status === 'inconclusive' && BLOCKING_INCONCLUSIVE.has(result.code) && !audit) {
       failures += 1;
       console.log(`::error::${label} could not be checked: ${result.reason}. Its transfers cannot be verified.`);
     } else if (result.status === 'inconclusive') {

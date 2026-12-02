@@ -61,15 +61,27 @@ Many fee-on-transfer tokens tax only transfers into or out of their trading pair
 wallet-to-wallet transfers look clean. The check therefore also looks up the token's pairs in
 the AMM factories listed in `scripts/transfer-probe/pair-sources.json` and probes each one as
 the pair itself: moving tokens out of the pair is a buy and returning them is a sell. Pairs are
-probed with 0.1% of their balance, so per-transaction caps do not hide the fee, and the measured
-fee is reported in basis points. Some taxed tokens swap their collected fees through their own
-pair during a sell, which cannot run while the pair carries the probe code; when a pair's round
-trip reverts, the buy leg is measured on its own. Pairs are found even for tokens with no recent
-transfers.
+probed with 0.1% of their balance and at least 1,000,000 base units, so per-transaction caps do
+not hide the fee and the fee is measured precisely. Pairs holding less are skipped. The measured
+fee is reported in basis points, together with the pair probe that measured it.
 
-A chain with no configured RPC is reported as a warning. A token with no holder and no pair to
-probe fails the check, because its transfers cannot be verified. The sample is bounded; a
-passing result does not establish safety for pools outside it.
+While the probe stands in for a pair, the pair's own code is kept at a separate address and every
+call the probe does not handle is forwarded to it, against the pair's storage. A token that reads
+the pair's reserves, or swaps its collected fees through the pair during a sell, still works. When
+a pair's round trip reverts, the buy leg is measured on its own, and a short buy is reported as a
+fee. A pair whose transfer reverts without a measured shortfall is left unresolved rather than
+restricted: a bare transfer is not a swap, so a token can reject it, for example as a liquidity
+removal, while real swaps work. Pairs are found even for tokens with no recent transfers.
+
+A chain with no configured RPC is reported as a warning. These tokens fail the check, because
+their transfers cannot be verified:
+
+- a token with no holder and no pair to probe;
+- a token with an unresolved pair, even when a wallet transfer succeeds;
+- a token for which an RPC read failed, so that a holder or pair may have been missed. Rerun the
+  check.
+
+The sample is bounded; a passing result does not establish safety for pools outside it.
 
 For Polygon Aave V3, the checker verifies each aToken against the official Pool at the
 same block as the simulation. A balance difference is attributed to rounding only if every
