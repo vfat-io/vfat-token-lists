@@ -124,5 +124,49 @@
       "reproduce": "eth_getLogs on address 0x74ccbe53f77b08632ce0cb91d3a545bf6b8e0979 at block 120267362 for topic0 0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef, then group by (transactionHash, topics[1]) and look for the two legs sharing this sender."
     },
     "note": "fBOMB burns 1% of the transferred amount on a taxed transfer. A single taxed transfer emits TWO Transfer events with the SAME sender: floor(amount * 99 / 100) to the intended recipient and the remaining amount - floor(amount * 99 / 100) == ceil(amount / 100) to the zero address. Both legs are visible in the receipt, so the split can be replayed from eth_getLogs alone without tracing. Verified across 178 burn-leg transfers in blocks 120135881..120275880: the identity transferToRecipient == floor(amount*99/100) held on EVERY sample with no exceptions. Because the fee is a floored integer division rather than an exact percentage, the realised rate is 100 bps only up to a rounding residue of at most one base unit -- for the cited transaction the exact ratio is 8202197374880476776250/82021973748804767751 bps, which exceeds 100 by ~1.40e-17 bps. feeBps carries the nominal 100. NOT every transfer is taxed: the exemption is on the RECIPIENT side, and some addresses receive fBOMB with a single untaxed Transfer event. That does not weaken the routing classification, because transfers in and out of the vAMM-fBOMB/WBNB pool cited above ARE taxed -- the cited transaction is the pool itself paying out, and the counterparty receives only 99%. IMPORTANT: this is a SEPARATE deployment from the fBOMB already listed on chain 8453. The address is the same but the contracts are independent (totalSupply here is 36955658155059510369200161, different from every other chain), so the tax had to be evidenced on this chain in its own right and a listing on one chain says nothing about another. Failure modes by position in a router path: (1) fBOMB as INPUT or INTERMEDIATE -- the destination pool receives only 99% of amountSent, so pool.swap(amount0Out, ...) reverts K() because the demanded output assumed the full amountSent; (2) fBOMB as TERMINAL OUTPUT -- no next pool and no K() revert, but the user receives 99% of the quoted amountOut, silently violating the minAmountOut slippage promise (delivered < quoted). Both modes are unsafe."
+  },
+  {
+    "chainId": 56,
+    "address": "0xac68931b666e086e9de380cfdb0fb5704a35dc2d",
+    "symbol": "BNBTiger",
+    "decimals": 9,
+    "feeBps": 900,
+    "evidence": {
+      "txHash": "0xaf756114054af5b27d40c40174d03f61ef79d3a3002c1b64a296551e8e150b18",
+      "blockNumber": 136945670,
+      "explorer": "https://bscscan.com/tx/0xaf756114054af5b27d40c40174d03f61ef79d3a3002c1b64a296551e8e150b18",
+      "sender": "0x5e1aab9d49f6c7122df7de4d6dbd5b03c1ebb0b7",
+      "senderRole": "the PancakeSwap V2 BNBTiger/WBNB pair (the token's uniswapPair, isMarketPair == true) paying BNBTiger out to a buyer",
+      "recipient": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+      "recipientRole": "the buyer (Swap event `to`); isExcludedFromFee == false",
+      "requestedAmount": "363575164720318837267232",
+      "requestedAmountDerivation": "amount0Out of the pair's Swap event (log 656): the amount the pair transferred out before the token took its cut",
+      "transferToRecipient": "330853399895490141913182",
+      "transferToTaxDestination": "32721764824828695354050",
+      "taxDestination": "0xac68931b666e086e9de380cfdb0fb5704a35dc2d",
+      "transferToRecipientLogData": "0x00000000000000000000000000000000000000000000460f99477c8217a4805e",
+      "transferToTaxDestinationLogData": "0x0000000000000000000000000000000000000000000006edd9b57cd76a6d1ac2",
+      "computedTaxBps": 900,
+      "taxBpsExactRational": "10225551507758967298140625/11361723897509963664601",
+      "taxBpsApproxDecimal": "899.9999999999999999999757959265265837852",
+      "derivation": {
+        "formula": "feeAmount = floor(amount * _totalTaxIfBuying / 100); finalAmount = amount - feeAmount",
+        "source": "_transfer -> takeFee: isMarketPair[sender] selects _totalTaxIfBuying (isMarketPair[recipient] selects _totalTaxIfSelling); the fee is credited to the token contract with its own Transfer event",
+        "amount": "363575164720318837267232",
+        "feeAmount": "32721764824828695354050",
+        "finalAmount": "330853399895490141913182",
+        "reproducesEmittedAmounts": true
+      },
+      "computation": "floor(363575164720318837267232 * 9 / 100) == 32721764824828695354050, the emitted pair -> token-contract Transfer (log 653), and 363575164720318837267232 - 32721764824828695354050 == 330853399895490141913182, the emitted pair -> buyer Transfer (log 654), both exactly. The measured cut is therefore 9% (the exact rational above differs from 900 bps only by the floor).",
+      "onChainGetters": {
+        "_totalTaxIfBuying()": 9,
+        "_totalTaxIfSelling()": 9,
+        "isMarketPair(0x5e1aab9d49f6c7122df7de4d6dbd5b03c1ebb0b7)": true,
+        "isMarketPair(0x21afc349ac3d866aa920efb1c24fd4a14a5fe0dc)": false,
+        "owner()": "0x000000000000000000000000000000000000dEaD",
+        "note": "read at BSC block ~136952684; ownership is renounced, so the fee setters can no longer change these values"
+      }
+    },
+    "note": "BNBTiger takes a 9% cut (2 liquidity + 2 marketing + 5 team) on every transfer into or out of an address flagged isMarketPair, unless either side is isExcludedFromFee. The flagged address is the PancakeSwap V2 BNBTiger/WBNB pair 0x5e1aab9d49f6c7122df7de4d6dbd5b03c1ebb0b7, so buys and sells on that pair are taxed; transfers with the PancakeSwap V3 BNBTiger/USDC pool 0x21afc349ac3d866aa920efb1c24fd4a14a5fe0dc are not. Unlike EverMars, the tax is visible: a taxed transfer emits two Transfer events, the net amount to the recipient and the fee to the token contract. Failure modes by position in a router path: (1) BNBTiger as INPUT or INTERMEDIATE through the taxed pair -- the next hop receives only 91% of the quoted amount, so a quote that ignores the tax over-states the output; (2) BNBTiger as TERMINAL OUTPUT from the taxed pair -- the recipient receives 91% of the quoted amountOut, violating minAmountOut."
   }
 ]
