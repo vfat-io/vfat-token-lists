@@ -2761,5 +2761,11 @@
     "address": "0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373",
     "symbol": "ANT",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x80e10255a83b257f5a8674d363f547842aa53b8e",
+    "symbol": "TTEQ",
+    "decimals": 18
   }
 ]
