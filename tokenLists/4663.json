@@ -2767,5 +2767,11 @@
     "address": "0x80e10255a83b257f5a8674d363f547842aa53b8e",
     "symbol": "TTEQ",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x9a7842eded60b0fe1e03eec342c82a397c821ed0",
+    "symbol": "BMNR",
+    "decimals": 18
   }
 ]
