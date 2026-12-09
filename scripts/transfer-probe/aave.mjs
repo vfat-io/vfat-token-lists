@@ -1,7 +1,32 @@
 import { PROBE_RECIPIENT } from './probe-contract.mjs';
 
-// https://github.com/aave-dao/aave-address-book/blob/main/src/ts/AaveV3Polygon.ts
-const POLYGON_POOL = '0x794a61358d6845594f94dc1db02a252b5b4814ad';
+// Official Aave V3 Pool contracts from https://github.com/aave-dao/aave-address-book
+export const AAVE_V3_POOLS = Object.freeze({
+  1: Object.freeze([
+    '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2', // Ethereum Core
+    '0x4e033931ad43597d96d6bcc25c280717730b58b1', // Ethereum Lido
+    '0x0aa97c284e98396202b6a04024f5e2c65026f3c0', // Ethereum EtherFi
+    '0xae05cd22df81871bc7cc2a04becfb516bfe332c8', // Ethereum Horizon
+  ]),
+  10: Object.freeze(['0x794a61358d6845594f94dc1db02a252b5b4814ad']), // Optimism
+  56: Object.freeze(['0x6807dc923806fe8fd134338eabca509979a7e0cb']), // BNB Chain
+  100: Object.freeze(['0xb50201558b00496a145fe76f7424749556e326d8']), // Gnosis
+  137: Object.freeze(['0x794a61358d6845594f94dc1db02a252b5b4814ad']), // Polygon
+  143: Object.freeze(['0x69a5f9ad4f96ebf0a0c792dd42a01cc5c0102fef']), // Monad
+  146: Object.freeze(['0x5362dbb1e601abf3a4c14c22ffeda64042e5eaa3']), // Sonic
+  324: Object.freeze(['0x78e30497a3c7527d953c6b1e3541b021a98ac43c']), // ZKsync
+  1868: Object.freeze(['0xdd3d7a7d03d9fd9ef45f3e587287922ef65ca38b']), // Soneium
+  5000: Object.freeze(['0x458f293454fe0d67ec0655f3672301301dd51422']), // Mantle
+  8453: Object.freeze(['0xa238dd80c259a72e81d7e4664a9801593f98d1c5']), // Base
+  9745: Object.freeze(['0x925a2a7214ed92428b5b1b090f80b25700095e12']), // Plasma
+  42161: Object.freeze(['0x794a61358d6845594f94dc1db02a252b5b4814ad']), // Arbitrum
+  42220: Object.freeze(['0x3e59a31363e2ad014dcbc521c4a0d5757d9f3402']), // Celo
+  43114: Object.freeze(['0x794a61358d6845594f94dc1db02a252b5b4814ad']), // Avalanche
+  57073: Object.freeze(['0x2816cf15f6d2a220e789aa011d5ee4eb6c47feba']), // Ink
+  59144: Object.freeze(['0xc47b8c00b0f69a36fa203ffeac0334874574a8ac']), // Linea
+  534352: Object.freeze(['0x11fcfe756c05ad438e312a7fd934381537d3cffe']), // Scroll
+});
+
 const RAY = 10n ** 27n;
 const SELECTORS = {
   underlyingAsset: '0xb16a19de', // UNDERLYING_ASSET_ADDRESS()
@@ -15,8 +40,12 @@ export const AAVE_COLLATERAL_ERRORS = new Map([
   ['0x5b263df7', 'LtvValidationFailed()'],
 ]);
 
+export function hasAaveV3Pools(chainId) {
+  return Boolean(AAVE_V3_POOLS[Number(chainId)]?.length);
+}
+
 function addressWord(address) {
-  return address.slice(2).padStart(64, '0');
+  return address.toLowerCase().replace(/^0x/, '').padStart(64, '0');
 }
 
 async function callWord(rpc, to, data, block) {
@@ -27,25 +56,55 @@ async function callWord(rpc, to, data, block) {
   return result.toLowerCase();
 }
 
-export async function polygonAaveReserve(rpc, token, block) {
-  try {
-    if (BigInt(await rpc('eth_chainId', [])) !== 137n) {
-      return null;
-    }
-    const underlyingWord = await callWord(rpc, token, SELECTORS.underlyingAsset, block);
-    if (!underlyingWord.startsWith('0x000000000000000000000000')) {
-      return null;
-    }
-    const registeredAToken = await callWord(rpc, POLYGON_POOL, SELECTORS.reserveAToken + underlyingWord.slice(2), block);
-    return registeredAToken === '0x' + addressWord(token) ? underlyingWord : null;
-  } catch {
+export async function aaveV3Reserve(rpc, chainId, token, block) {
+  const pools = AAVE_V3_POOLS[Number(chainId)];
+  if (!pools?.length) {
     return null;
   }
+  // Check UNDERLYING_ASSET_ADDRESS() first so non-Aave tokens short-circuit without extra RPC calls.
+  let underlyingWord;
+  try {
+    underlyingWord = await callWord(rpc, token, SELECTORS.underlyingAsset, block);
+  } catch (error) {
+    if (error?.transport) {
+      throw error;
+    }
+    return null;
+  }
+  if (!underlyingWord.startsWith('0x000000000000000000000000')) {
+    return null;
+  }
+  let rpcChainId;
+  try {
+    rpcChainId = BigInt(await rpc('eth_chainId', []));
+  } catch (error) {
+    if (error?.transport) {
+      throw error;
+    }
+    return null;
+  }
+  if (rpcChainId !== BigInt(chainId)) {
+    return null;
+  }
+  const expectedTokenWord = '0x' + addressWord(token);
+  for (const pool of pools) {
+    try {
+      const registeredAToken = await callWord(rpc, pool, SELECTORS.reserveAToken + underlyingWord.slice(2), block);
+      if (registeredAToken === expectedTokenWord) {
+        return { pool, underlyingWord };
+      }
+    } catch (error) {
+      if (error?.transport) {
+        throw error;
+      }
+    }
+  }
+  return null;
 }
 
-export async function matchesAaveRounding(rpc, token, reserveWord, holder, amount, actual, block) {
+export async function matchesAaveRounding(rpc, token, reserve, holder, amount, actual, block) {
   try {
-    const income = await callWord(rpc, POLYGON_POOL, SELECTORS.normalizedIncome + reserveWord.slice(2), block);
+    const income = await callWord(rpc, reserve.pool, SELECTORS.normalizedIncome + reserve.underlyingWord.slice(2), block);
     const index = BigInt(income);
     if (index < RAY) {
       return false;
@@ -73,7 +132,10 @@ export async function matchesAaveRounding(rpc, token, reserveWord, holder, amoun
     const spentReturning = balance(recipientBefore + sent) - balance(recipientBefore + sent - sentBack);
     return actual.received === received && actual.spent === spent &&
       actual.returned === returned && actual.spentReturning === spentReturning;
-  } catch {
+  } catch (error) {
+    if (error?.transport) {
+      throw error;
+    }
     return false;
   }
 }
