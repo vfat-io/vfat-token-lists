@@ -81,7 +81,11 @@ export function getCommittedUnchangedFiles(repoRoot, commit, prefix = 'logos') {
   const opts = { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 };
   const trackedRaw = execFileSync('git', ['ls-tree', '-r', '--name-only', '-z', commit, '--', prefix], opts);
   const committed = new Set(trackedRaw.split('\0').filter(Boolean));
-  const dirtyRaw = execFileSync('git', ['diff', '--name-only', '-z', commit, '--', prefix], opts);
+  const dirtyRaw = execFileSync(
+    'git',
+    ['-c', 'diff.renames=false', 'diff', '--no-renames', '--no-ext-diff', '--name-only', '-z', commit, '--', prefix],
+    opts,
+  );
   for (const dirtyPath of dirtyRaw.split('\0')) {
     if (dirtyPath) committed.delete(dirtyPath);
   }

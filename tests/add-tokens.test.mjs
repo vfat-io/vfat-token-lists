@@ -366,3 +366,31 @@ test('rejects HTTP redirects to non-http(s) protocols cleanly', async (t) => {
   );
   assert.deepEqual(await readTokenList(rootDir, 1), []);
 });
+
+test('handles malformed file:// logoURI inside per-token error handling and honors --allow-missing-logo', async (t) => {
+  const rootDir = await createFixture();
+  t.after(() => fs.rm(rootDir, { recursive: true, force: true }));
+  const badAddr = '0x1111111111111111111111111111111111111111';
+  const goodAddr = '0x2222222222222222222222222222222222222222';
+  const sourcePath = path.join(rootDir, 'good.svg');
+  await fs.writeFile(sourcePath, SVG_LOGO);
+  const inputPath = await writeInput(rootDir, [
+    makeToken(1, badAddr, 'BADURL', 'file:///tmp/logo%2Fname.png'),
+    makeToken(1, goodAddr, 'GOOD', sourcePath),
+  ]);
+
+  const { stdout, stderr } = await execFileAsync(
+    process.execPath,
+    [scriptPath, '--input', inputPath, '--allow-missing-logo'],
+    { cwd: rootDir },
+  );
+  assert.match(stderr, /logo failed for 0x1111/);
+  assert.match(stdout, /Added: 2/);
+  assert.match(stdout, /Logos written: 1/);
+  assert.match(stdout, /Logos failed: 1/);
+  assert.deepEqual(await readTokenList(rootDir, 1), [
+    { chainId: 1, address: badAddr, symbol: 'BADURL', decimals: 18 },
+    { chainId: 1, address: goodAddr, symbol: 'GOOD', decimals: 18 },
+  ]);
+  assert.equal(await pathExists(path.join(rootDir, 'logos', '1', `${goodAddr}.png`)), true);
+});

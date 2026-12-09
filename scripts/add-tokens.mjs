@@ -227,14 +227,6 @@ function resolveLocalLogoPath(logoURI, baseDir) {
   return path.isAbsolute(logoURI) ? logoURI : path.resolve(baseDir, logoURI);
 }
 
-async function readLogoBuffer(logoURI, baseDir) {
-  const localPath = resolveLocalLogoPath(logoURI, baseDir);
-  if (localPath) {
-    return { buffer: await fs.readFile(localPath), localPath };
-  }
-  return { buffer: await requestBuffer(logoURI), localPath: null };
-}
-
 async function writeLogo(buffer, targetDir, targetPath, size, format) {
   let pipeline = sharp(buffer, { failOn: 'none' }).resize(size, size, {
     fit: 'contain',
@@ -416,15 +408,16 @@ async function main() {
       }
 
       if (!logoReady && token.logoURI) {
-        const localSource = resolveLocalLogoPath(token.logoURI, inputDir);
+        let localSource = null;
         try {
-          const { buffer, localPath } = await readLogoBuffer(token.logoURI, inputDir);
+          localSource = resolveLocalLogoPath(token.logoURI, inputDir);
+          const buffer = localSource ? await fs.readFile(localSource) : await requestBuffer(token.logoURI);
           await writeLogo(buffer, targetDir, targetPath, size, format);
           logosWritten += 1;
           logoReady = true;
 
-          if (shouldRemoveSourceLogo(localPath, targetPath, logosDir)) {
-            removableSources.add(path.resolve(localPath));
+          if (shouldRemoveSourceLogo(localSource, targetPath, logosDir)) {
+            removableSources.add(path.resolve(localSource));
           }
         } catch (error) {
           logosFailed += 1;

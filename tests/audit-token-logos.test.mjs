@@ -115,7 +115,9 @@ test('getCommittedUnchangedFiles identifies committed unchanged logos and exclud
   const stagedFile = 'logos/1/0x3333333333333333333333333333333333333333.png';
   const deletedFile = 'logos/1/0x4444444444444444444444444444444444444444.png';
   const untrackedFile = 'logos/1/0x5555555555555555555555555555555555555555.png';
-  for (const rel of [cleanFile, modifiedFile, stagedFile, deletedFile]) {
+  const renamedFrom = 'logos/1/0x6666666666666666666666666666666666666666.png';
+  const renamedTo = 'logos/1/0x7777777777777777777777777777777777777777.png';
+  for (const rel of [cleanFile, modifiedFile, stagedFile, deletedFile, renamedFrom]) {
     await fs.writeFile(path.join(dir, rel), 'v1');
   }
   git(['add', '.']);
@@ -127,6 +129,8 @@ test('getCommittedUnchangedFiles identifies committed unchanged logos and exclud
   git(['add', stagedFile]);
   await fs.unlink(path.join(dir, deletedFile));
   await fs.writeFile(path.join(dir, untrackedFile), 'new');
+  git(['mv', renamedFrom, renamedTo]);
+  await fs.writeFile(path.join(dir, renamedFrom), 'replaced-at-source');
 
   const unchanged = getCommittedUnchangedFiles(dir, head, 'logos');
   assert.equal(unchanged.has(cleanFile), true);
@@ -134,4 +138,6 @@ test('getCommittedUnchangedFiles identifies committed unchanged logos and exclud
   assert.equal(unchanged.has(stagedFile), false);
   assert.equal(unchanged.has(deletedFile), false);
   assert.equal(unchanged.has(untrackedFile), false);
+  assert.equal(unchanged.has(renamedFrom), false);
+  assert.equal(unchanged.has(renamedTo), false);
 });
