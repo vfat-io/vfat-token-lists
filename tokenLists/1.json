@@ -18548,7 +18548,7 @@
   {
     "chainId": 1,
     "symbol": "SCC",
-    "decimals": 18,
+    "decimals": 9,
     "address": "0xa231d452e4bca86672fd6109de94688d1e17aae5"
   },
   {
@@ -20078,7 +20078,7 @@
   {
     "chainId": 1,
     "symbol": "INTD",
-    "decimals": 17,
+    "decimals": 18,
     "address": "0xb08ba4ad6bc291f4f1e79c4c7f9395141b8d5797"
   },
   {
@@ -28841,7 +28841,7 @@
   {
     "chainId": 1,
     "symbol": "NAGI",
-    "decimals": 18,
+    "decimals": 9,
     "address": "0xfeb2d480019bc605a2ce20903a90db3f554f1e1c"
   },
   {

@@ -167,7 +167,7 @@
         "note": "read at BSC block ~136952684; ownership is renounced, so the fee setters can no longer change these values"
       }
     },
-    "note": "BNBTiger takes a 9% cut (2 liquidity + 2 marketing + 5 team) on every transfer into or out of an address flagged isMarketPair, unless either side is isExcludedFromFee. The flagged address is the PancakeSwap V2 BNBTiger/WBNB pair 0x5e1aab9d49f6c7122df7de4d6dbd5b03c1ebb0b7, so buys and sells on that pair are taxed; transfers with the PancakeSwap V3 BNBTiger/USDC pool 0x21afc349ac3d866aa920efb1c24fd4a14a5fe0dc are not. Unlike EverMars, the tax is visible: a taxed transfer emits two Transfer events, the net amount to the recipient and the fee to the token contract. Failure modes by position in a router path: (1) BNBTiger as INPUT or INTERMEDIATE through the taxed pair -- the next hop receives only 91% of the quoted amount, so a quote that ignores the tax over-states the output; (2) BNBTiger as TERMINAL OUTPUT from the taxed pair -- the recipient receives 91% of the quoted amountOut, violating minAmountOut."
+    "note": "BNBTiger takes a 9% cut (2 liquidity + 2 marketing + 5 team) on every transfer into or out of an address flagged isMarketPair, unless either side is isExcludedFromFee. The flagged address is the PancakeSwap V2 BNBTiger/WBNB pair 0x5e1aab9d49f6c7122df7de4d6dbd5b03c1ebb0b7, so buys and sells on that pair are taxed; transfers with the PancakeSwap V3 BNBTiger/USDC pool 0x21afc349ac3d866aa920efb1c24fd4a14a5fe0dc are not. Unlike EverMars, the tax is visible: a taxed transfer emits two Transfer events, the net amount to the recipient and the fee to the token contract. Failure modes by position in a router path: (1) BNBTiger as INPUT or INTERMEDIATE through the taxed pair -- the next hop receives only 91% of the quoted amount, so a quote that ignores the tax over-states the output; (2) BNBTiger as TERMINAL OUTPUT from the taxed pair -- the recipient receives 91% of the quoted amountOut, which can put the delivered output below minAmountOut."
   },
   {
     "chainId": 56,
@@ -22601,7 +22601,7 @@
     "chainId": 56,
     "address": "0x80c74b9166b2faa5dc6a950f741f59a80026cda0",
     "symbol": "DRAP",
-    "decimals": 18,
+    "decimals": 9,
     "feeBps": 700,
     "evidence": {
       "method": "transfer-safety pair probe (eth_call with state override)",
