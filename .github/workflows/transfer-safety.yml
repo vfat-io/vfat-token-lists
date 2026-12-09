@@ -8,8 +8,10 @@ on:
   pull_request:
     paths:
       - 'tokenLists/**'
-      - 'scripts/check-transfer-safety.mjs'
-      - 'scripts/transfer-probe/**'
+      - 'feeOnTransferTokens/**'
+      - 'logos/**'
+      - 'tags.json'
+      - 'scripts/**'
       - 'tests/**'
       - 'package*.json'
       - '.github/workflows/transfer-safety.yml'
@@ -17,6 +19,13 @@ on:
     branches: [master]
     paths:
       - 'tokenLists/**'
+      - 'feeOnTransferTokens/**'
+      - 'logos/**'
+      - 'tags.json'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/transfer-safety.yml'
 
 permissions:
   contents: read
@@ -35,6 +44,8 @@ jobs:
       - run: npm ci
       - name: Verify probe bytecode
         run: npm run build:transfer-probe -- --check
+      - name: Validate token tags
+        run: npm run validate:tags
       - name: Tests
         run: npm test
       - name: Probe added tokens

@@ -11,7 +11,11 @@ async function main() {
     if (!Array.isArray(tokens)) {
       throw new Error(`${file}: token list must be an array`);
     }
-    for (const token of tokens) {
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (!token || typeof token !== 'object' || Array.isArray(token)) {
+        throw new Error(`${file}[${index}]: token entry must be an object`);
+      }
       if (token.tags === undefined) {
         continue;
       }

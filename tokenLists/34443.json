@@ -111,7 +111,7 @@
     "chainId": 34443,
     "address": "0x6b2a01a5f79deb4c2f3c0eda7b01df456fbd726a",
     "symbol": "uniBTC",
-    "decimals": 18
+    "decimals": 8
   },
   {
     "chainId": 34443,
