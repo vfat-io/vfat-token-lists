@@ -100,3 +100,40 @@ test('limits removal to one chain when --chain-id is provided', async (t) => {
   assert.equal(await pathExists(path.join(rootDir, 'logos', '1', `${address}.png`)), false);
   assert.equal(await pathExists(path.join(rootDir, 'logos', '10', `${address}.png`)), true);
 });
+
+test('rejects invalid --chain-id values (including 0) and unknown flags without modifying any chain', async (t) => {
+  const address = '0x4444444444444444444444444444444444444444';
+  const rootDir = await createFixture();
+  t.after(() => fs.rm(rootDir, { recursive: true, force: true }));
+
+  await writeTokenList(rootDir, 1, [makeToken(1, address, 'AAA')]);
+  await writeTokenList(rootDir, 10, [makeToken(10, address, 'AAA')]);
+  await fs.writeFile(path.join(rootDir, 'logos', '1', `${address}.png`), 'logo');
+  await fs.writeFile(path.join(rootDir, 'logos', '10', `${address}.png`), 'logo');
+
+  const badArgvs = [
+    [['--remove-address', address, '--chain-id', '0'], /invalid --chain-id/],
+    [['--remove-address', address, '--chain-id', '-1'], /invalid --chain-id/],
+    [['--remove-address', address, '--chain-id', '1abc'], /invalid --chain-id/],
+    [['--remove-address', address, '--chainid', '1'], /unknown option: --chainid/],
+    [['--remove-address', address, '--dryrun'], /unknown option: --dryrun/],
+  ];
+  for (const [argv, pattern] of badArgvs) {
+    await assert.rejects(execFileAsync(process.execPath, [scriptPath, ...argv], { cwd: rootDir }), pattern);
+    assert.deepEqual(await readTokenList(rootDir, 1), [makeToken(1, address, 'AAA')]);
+    assert.deepEqual(await readTokenList(rootDir, 10), [makeToken(10, address, 'AAA')]);
+    assert.equal(await pathExists(path.join(rootDir, 'logos', '1', `${address}.png`)), true);
+    assert.equal(await pathExists(path.join(rootDir, 'logos', '10', `${address}.png`)), true);
+  }
+});
+
+test('fails cleanly when a chain token list JSON is not an array', async (t) => {
+  const address = '0x5555555555555555555555555555555555555555';
+  const rootDir = await createFixture();
+  t.after(() => fs.rm(rootDir, { recursive: true, force: true }));
+  await fs.writeFile(path.join(rootDir, 'tokenLists', '1.json'), '{"not":"array"}\n');
+  await assert.rejects(
+    execFileAsync(process.execPath, [scriptPath, '--remove-address', address, '--chain-id=1'], { cwd: rootDir }),
+    /token list must be an array/,
+  );
+});

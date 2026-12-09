@@ -2,31 +2,48 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const LOGO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+const BOOLEAN_FLAGS = new Set(['help', 'dry-run']);
+const VALUE_FLAGS = new Set(['remove-address', 'chain-id', 'token-lists-dir', 'logos-dir']);
 
 function parseArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i];
     if (!raw.startsWith('--')) {
-      continue;
+      throw new Error(`unexpected argument: ${raw}`);
     }
 
     const arg = raw.slice(2);
     const eqIndex = arg.indexOf('=');
+    const key = eqIndex === -1 ? arg : arg.slice(0, eqIndex);
+
+    if (BOOLEAN_FLAGS.has(key)) {
+      if (eqIndex !== -1) {
+        throw new Error(`--${key} does not take a value`);
+      }
+      out[key] = true;
+      continue;
+    }
+
+    if (!VALUE_FLAGS.has(key)) {
+      throw new Error(`unknown option: --${key}`);
+    }
+
     if (eqIndex !== -1) {
-      const key = arg.slice(0, eqIndex);
       const value = arg.slice(eqIndex + 1);
-      out[key] = value === '' ? true : value;
+      if (!value) {
+        throw new Error(`--${key} requires a value`);
+      }
+      out[key] = value;
       continue;
     }
 
     const next = argv[i + 1];
     if (!next || next.startsWith('--')) {
-      out[arg] = true;
-      continue;
+      throw new Error(`--${key} requires a value`);
     }
 
-    out[arg] = next;
+    out[key] = next;
     i += 1;
   }
   return out;
@@ -44,8 +61,11 @@ function printUsage() {
 }
 
 function normalizeChainId(value) {
-  const num = Number.parseInt(String(value), 10);
-  return Number.isFinite(num) ? num : null;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value.trim())) {
+    return null;
+  }
+  const num = Number(value.trim());
+  return Number.isSafeInteger(num) && num > 0 ? num : null;
 }
 
 function normalizeAddress(value) {
@@ -62,8 +82,20 @@ async function readJsonFile(filePath) {
   return JSON.parse(raw);
 }
 
+async function writeFileAtomic(filePath, content) {
+  const dir = path.dirname(filePath);
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  try {
+    await fs.writeFile(tmpPath, content);
+    await fs.rename(tmpPath, filePath);
+  } catch (error) {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
 async function writeJsonFile(filePath, data) {
-  await fs.writeFile(filePath, JSON.stringify(data, null, 2) + '\n');
+  await writeFileAtomic(filePath, JSON.stringify(data, null, 2) + '\n');
 }
 
 async function listChainIds(tokenListsDir) {
@@ -71,12 +103,12 @@ async function listChainIds(tokenListsDir) {
   const chainIds = [];
 
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) {
+    if (!entry.isFile() || !/^[1-9]\d*\.json$/.test(entry.name)) {
       continue;
     }
 
     const chainId = normalizeChainId(path.basename(entry.name, '.json'));
-    if (chainId) {
+    if (chainId !== null) {
       chainIds.push(chainId);
     }
   }
@@ -91,7 +123,7 @@ async function removeTokenLogos(logosDir, chainId, address, dryRun) {
     const logoPath = path.join(logosDir, String(chainId), `${address}.${extension}`);
     try {
       await fs.access(logoPath);
-    } catch (error) {
+    } catch {
       continue;
     }
 
@@ -126,13 +158,13 @@ async function main() {
   const logosDir = args['logos-dir'] || 'logos';
   const dryRun = Boolean(args['dry-run']);
   const chainIdArg = args['chain-id'];
-  const chainId = chainIdArg == null ? null : normalizeChainId(chainIdArg);
+  const chainId = chainIdArg === undefined ? null : normalizeChainId(chainIdArg);
 
-  if (chainIdArg != null && chainId == null) {
+  if (chainIdArg !== undefined && chainId === null) {
     throw new Error(`invalid --chain-id: ${chainIdArg}`);
   }
 
-  const chainIds = chainId ? [chainId] : await listChainIds(tokenListsDir);
+  const chainIds = chainId !== null ? [chainId] : await listChainIds(tokenListsDir);
   let removed = 0;
   let touchedChains = 0;
   let logosRemoved = 0;
@@ -143,7 +175,7 @@ async function main() {
     try {
       existing = await readJsonFile(tokenListPath);
       if (!Array.isArray(existing)) {
-        existing = [];
+        throw new Error(`${tokenListPath}: token list must be an array`);
       }
     } catch (error) {
       if (error.code === 'ENOENT') {

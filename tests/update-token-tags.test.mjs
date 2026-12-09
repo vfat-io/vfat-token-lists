@@ -147,3 +147,12 @@ test('repository validator rejects unknown, duplicate and unsorted tags', async 
   const { stdout } = await execFileAsync(process.execPath, [validatorPath], { cwd: root });
   assert.match(stdout, /Validated tags on 1 tokens/);
 });
+
+test('supports --flag=value syntax and handles null entries in token lists safely', async (t) => {
+  const root = await fixture(t);
+  await writeList(root, 1, [null, token(1)]);
+  const input = path.join(root, 'updates.json');
+  await fs.writeFile(input, JSON.stringify([update()]));
+  await execFileAsync(process.execPath, [scriptPath, `--input=${input}`, `--token-lists-dir=${path.join(root, 'tokenLists')}`], { cwd: root });
+  assert.deepEqual(await readList(root, 1), [null, token(1, { tags: ['bluechip'] })]);
+});
