@@ -2773,5 +2773,11 @@
     "address": "0x9a7842eded60b0fe1e03eec342c82a397c821ed0",
     "symbol": "BMNR",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x325ed5a3617b1eaab6ebeefcc2af084beef49ece",
+    "symbol": "RAPH",
+    "decimals": 18
   }
 ]
