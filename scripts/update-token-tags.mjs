@@ -21,26 +21,46 @@ async function main() {
       changed += 1;
     }
     if (!args['dry-run'] && plan.changes.length > 0) {
-      await fs.writeFile(plan.filePath, JSON.stringify(plan.tokens, null, 2) + '\n');
+      await writeFileAtomic(plan.filePath, JSON.stringify(plan.tokens, null, 2) + '\n');
     }
   }
   console.log(`${args['dry-run'] ? 'Would update' : 'Updated'}: ${changed} tokens across ${plans.filter(plan => plan.changes.length > 0).length} chains`);
 }
 
+async function writeFileAtomic(filePath, content) {
+  const dir = path.dirname(filePath);
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  try {
+    await fs.writeFile(tmpPath, content);
+    await fs.rename(tmpPath, filePath);
+  } catch (error) {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
-    const flag = argv[index];
-    if (flag === '--help' || flag === '--dry-run') {
-      args[flag.slice(2)] = true;
-    } else if (flag === '--input' || flag === '--token-lists-dir') {
-      const value = argv[++index];
-      if (!value || value.startsWith('--')) {
+    const raw = argv[index];
+    if (raw === '--help' || raw === '--dry-run') {
+      args[raw.slice(2)] = true;
+    } else if (raw.startsWith('--input=') || raw.startsWith('--token-lists-dir=')) {
+      const eq = raw.indexOf('=');
+      const flag = raw.slice(0, eq);
+      const value = raw.slice(eq + 1);
+      if (!value) {
         throw new Error(`${flag} requires a value`);
       }
       args[flag.slice(2)] = value;
+    } else if (raw === '--input' || raw === '--token-lists-dir') {
+      const value = argv[++index];
+      if (!value || value.startsWith('--')) {
+        throw new Error(`${raw} requires a value`);
+      }
+      args[raw.slice(2)] = value;
     } else {
-      throw new Error(`unknown argument: ${flag}`);
+      throw new Error(`unknown argument: ${raw}`);
     }
   }
   return args;
@@ -53,7 +73,7 @@ function validateUpdates(input) {
   const seen = new Set();
   return input.map((entry, index) => {
     const context = `input[${index}]`;
-    if (!entry || !Number.isSafeInteger(entry.chainId) || entry.chainId <= 0) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !Number.isSafeInteger(entry.chainId) || entry.chainId <= 0) {
       throw new Error(`${context}: chainId must be a positive integer`);
     }
     if (typeof entry.address !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(entry.address)) {
@@ -97,7 +117,9 @@ async function prepareUpdates(updates, tokenListsDir) {
       plan = { filePath, tokens, changes: [] };
       plans.set(update.chainId, plan);
     }
-    const matches = plan.tokens.filter(token => token.address?.toLowerCase() === update.address);
+    const matches = plan.tokens.filter(
+      token => token && typeof token === 'object' && typeof token.address === 'string' && token.address.toLowerCase() === update.address,
+    );
     if (matches.length !== 1 || (matches[0].chainId !== undefined && matches[0].chainId !== update.chainId)) {
       throw new Error(`${update.chainId}:${update.address}: expected exactly one existing token on this chain`);
     }

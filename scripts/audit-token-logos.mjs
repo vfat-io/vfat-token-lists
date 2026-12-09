@@ -19,9 +19,10 @@ export function normalizeTokens(tokens) {
   if (!Array.isArray(tokens)) throw new Error('Token input must be an array');
   const result = new Map();
   for (const token of tokens) {
-    if (!Number.isSafeInteger(token.chainId) || token.chainId <= 0 ||
-        !/^0x[0-9a-f]{40}$/i.test(token.address) ||
-        typeof token.symbol !== 'string' || !token.symbol ||
+    if (!token || typeof token !== 'object' || Array.isArray(token) ||
+        !Number.isSafeInteger(token.chainId) || token.chainId <= 0 ||
+        typeof token.address !== 'string' || !/^0x[0-9a-f]{40}$/i.test(token.address) ||
+        typeof token.symbol !== 'string' || !token.symbol.trim() ||
         !Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 255) {
       throw new Error('Invalid token: expected chainId, EVM address, symbol and decimals');
     }
@@ -37,7 +38,7 @@ export function normalizeTokens(tokens) {
     if (previous && (previous.symbol !== normalized.symbol || previous.decimals !== normalized.decimals)) {
       throw new Error(`Conflicting metadata for ${key}`);
     }
-    result.set(key, normalized);
+    result.set(key, previous ? { ...normalized, name: previous.name || normalized.name } : normalized);
   }
   return [...result.values()].sort((a, b) => a.chainId - b.chainId || a.address.localeCompare(b.address));
 }
@@ -49,11 +50,42 @@ export function prepareTokens(input) {
   for (const token of input) {
     try {
       valid.push(...normalizeTokens([token]));
-    } catch (error) {
+    } catch {
       skipped.push({ chainId: token?.chainId, address: token?.address, symbol: token?.symbol, error: 'Invalid token metadata' });
     }
   }
   return { tokens: normalizeTokens(valid), skipped };
+}
+
+export async function loadRepoTokenLists(tokenListsDir) {
+  const listed = [];
+  for (const file of (await fs.readdir(tokenListsDir)).sort()) {
+    if (!/^[1-9]\d*\.json$/.test(file)) continue;
+    const fileChainId = Number(file.slice(0, -5));
+    const entries = JSON.parse(await fs.readFile(path.join(tokenListsDir, file), 'utf8'));
+    if (!Array.isArray(entries)) {
+      throw new Error(`${file}: token list must be an array`);
+    }
+    for (const token of entries) {
+      if (token && typeof token === 'object' && !Array.isArray(token) && token.chainId === undefined) {
+        listed.push({ ...token, chainId: fileChainId });
+      } else {
+        listed.push(token);
+      }
+    }
+  }
+  return listed;
+}
+
+export function getCommittedUnchangedFiles(repoRoot, commit, prefix = 'logos') {
+  const opts = { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 };
+  const trackedRaw = execFileSync('git', ['ls-tree', '-r', '--name-only', '-z', commit, '--', prefix], opts);
+  const committed = new Set(trackedRaw.split('\0').filter(Boolean));
+  const dirtyRaw = execFileSync('git', ['diff', '--name-only', '-z', commit, '--', prefix], opts);
+  for (const dirtyPath of dirtyRaw.split('\0')) {
+    if (dirtyPath) committed.delete(dirtyPath);
+  }
+  return committed;
 }
 
 export async function inspectImage(bytes) {
@@ -106,14 +138,43 @@ export function groupCandidates(rows) {
 
 function parseArgs(argv) {
   const result = {};
+  const valueFlags = new Set(['input', 'symbols', 'output', 'chains']);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (['--live', '--help'].includes(arg)) result[arg.slice(2)] = true;
-    else if (['--input', '--symbols', '--output', '--chains'].includes(arg) && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      result[arg.slice(2)] = argv[++i];
-    } else throw new Error(`Unknown or incomplete option: ${arg}`);
+    if (arg === '--live' || arg === '--help') {
+      result[arg.slice(2)] = true;
+      continue;
+    }
+    if (arg.startsWith('--') && arg.includes('=')) {
+      const eq = arg.indexOf('=');
+      const key = arg.slice(2, eq);
+      const value = arg.slice(eq + 1);
+      if (valueFlags.has(key) && value) {
+        result[key] = value;
+        continue;
+      }
+      throw new Error(`Unknown or incomplete option: ${arg}`);
+    }
+    const key = arg.startsWith('--') ? arg.slice(2) : '';
+    if (valueFlags.has(key) && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      result[key] = argv[++i];
+    } else {
+      throw new Error(`Unknown or incomplete option: ${arg}`);
+    }
   }
   return result;
+}
+
+async function writeFileAtomic(filePath, content) {
+  const dir = path.dirname(filePath);
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  try {
+    await fs.writeFile(tmpPath, content);
+    await fs.rename(tmpPath, filePath);
+  } catch (error) {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function readImage(file) {
@@ -159,12 +220,9 @@ async function main() {
   if (!args.output) throw new Error('--output is required');
   if (args.live && typeof fetch !== 'function') throw new Error('--live requires Node 18 or newer');
   const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-  const listed = [];
-  for (const file of (await fs.readdir(path.join(repoRoot, 'tokenLists'))).sort()) {
-    if (/^\d+\.json$/.test(file)) listed.push(...JSON.parse(await fs.readFile(path.join(repoRoot, 'tokenLists', file), 'utf8')));
-  }
+  const listed = await loadRepoTokenLists(path.join(repoRoot, 'tokenLists'));
   const input = args.input ? JSON.parse(await fs.readFile(args.input, 'utf8')) : listed;
-  const symbols = args.symbols ? new Set(args.symbols.split(',')) : null;
+  const symbols = args.symbols ? new Set(args.symbols.split(',').map((s) => s.trim()).filter(Boolean)) : null;
   const prepared = prepareTokens(input);
   const tokens = prepared.tokens.filter((token) => !symbols || symbols.has(token.symbol));
   const crossChainSymbols = new Map();
@@ -174,10 +232,16 @@ async function main() {
     crossChainSymbols.set(token.symbol, chains);
   }
   const rows = tokens.filter((token) => crossChainSymbols.get(token.symbol).size > 1);
-  const listedKeys = new Set(listed.map(tokenKey));
+  const listedKeys = new Set(
+    listed
+      .filter((token) => token && Number.isSafeInteger(token.chainId) && typeof token.address === 'string')
+      .map(tokenKey),
+  );
   const chains = args.chains ? JSON.parse(await fs.readFile(args.chains, 'utf8')) : [];
+  if (!Array.isArray(chains)) throw new Error('--chains JSON must be an array');
   const chainNames = new Map(chains.map((chain) => [chain.chainId, chain.name || chain.chainName]));
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+  const committedUnchanged = getCommittedUnchangedFiles(repoRoot, commit, 'logos');
   let next = 0;
   let completed = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -188,16 +252,9 @@ async function main() {
       row.listed = listedKeys.has(tokenKey(row));
       row.cdnUrl = `${CDN}/${row.address}-${row.chainId}/public`;
       row.repo = await readImage(path.join(repoRoot, logoPath));
-      if (row.repo.hash) {
+      if (row.repo.hash && committedUnchanged.has(logoPath)) {
         // Only committed, unchanged files can be used as reproducible export sources.
-        try {
-          const committed = execFileSync('git', ['show', `${commit}:${logoPath}`], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'ignore'] });
-          if (hash(committed) === hash(await fs.readFile(path.join(repoRoot, logoPath)))) {
-            row.sourceUrl = `https://raw.githubusercontent.com/vfat-io/vfat-token-lists/${commit}/${logoPath}`;
-          }
-        } catch (error) {
-          // The local preview still appears, but cannot be selected as a source.
-        }
+        row.sourceUrl = `https://raw.githubusercontent.com/vfat-io/vfat-token-lists/${commit}/${logoPath}`;
       }
       if (args.live) {
         row.live = await getLiveImage(row.cdnUrl);
@@ -229,13 +286,13 @@ async function main() {
     })) })),
   };
   await fs.mkdir(args.output, { recursive: true });
-  await fs.writeFile(path.join(args.output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  await writeFileAtomic(path.join(args.output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   const columns = ['symbol', 'name', 'chain', 'chainId', 'address', 'decimals', 'listed', 'variant', 'cdnDrift', 'cdnDifference', 'sourceUrl', 'cdnUrl'];
   const csv = [columns.map(csvCell).join(','), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(','))].join('\n') + '\n';
-  await fs.writeFile(path.join(args.output, 'tokens.csv'), csv);
+  await writeFileAtomic(path.join(args.output, 'tokens.csv'), csv);
   const template = await fs.readFile(new URL('./logo-audit.html', import.meta.url), 'utf8');
   const data = JSON.stringify(report).replaceAll('<', '\\u003c');
-  await fs.writeFile(path.join(args.output, 'index.html'), template.replace('/* REPORT_DATA */null', () => data));
+  await writeFileAtomic(path.join(args.output, 'index.html'), template.replace('/* REPORT_DATA */null', () => data));
   console.log(JSON.stringify(summary, null, 2));
   console.log(`Open ${path.resolve(args.output, 'index.html')} to compare images and export selected logo alignments.`);
 }

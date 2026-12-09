@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "add-tokens": "node scripts/add-tokens.mjs",
@@ -17,7 +17,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "dotenv": "^16.4.5",
     "sharp": "^0.33.4"
   },
   "devDependencies": {
