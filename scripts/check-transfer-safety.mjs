@@ -24,7 +24,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { AAVE_COLLATERAL_ERRORS, matchesAaveRounding, polygonAaveReserve } from './transfer-probe/aave.mjs';
+import { AAVE_COLLATERAL_ERRORS, aaveV3Reserve, hasAaveV3Pools, matchesAaveRounding } from './transfer-probe/aave.mjs';
 import {
   FORWARD_SLOT,
   OVERRIDE_SUPPORT_PROBE_ADDRESS,
@@ -96,7 +96,7 @@ async function git(rootDir, args) {
 async function readListsAtRef(rootDir, ref) {
   const names = (await git(rootDir, ['ls-tree', '--name-only', ref, 'tokenLists/']))
     .split('\n')
-    .filter((name) => name.endsWith('.json'));
+    .filter((name) => /^[1-9]\d*\.json$/.test(path.basename(name)));
   const lists = {};
   for (const name of names) {
     const raw = await git(rootDir, ['show', `${ref}:${name}`]);
@@ -109,7 +109,7 @@ async function readListsInWorkingTree(rootDir) {
   const dir = path.join(rootDir, 'tokenLists');
   const lists = {};
   for (const name of await fs.readdir(dir)) {
-    if (name.endsWith('.json')) {
+    if (/^[1-9]\d*\.json$/.test(name)) {
       lists[path.basename(name, '.json')] = JSON.parse(await fs.readFile(path.join(dir, name), 'utf8'));
     }
   }
@@ -144,12 +144,23 @@ export function createRpc(url, { fetchImpl = fetch, timeoutMs = 30_000 } = {}) {
     if (!response.ok) {
       throw new RpcError(`${method}: HTTP ${response.status}`, { transport: true });
     }
-    const body = await response.json();
+    let body;
+    try {
+      body = await response.json();
+    } catch (error) {
+      throw new RpcError(`${method}: invalid JSON response (${error?.message ?? error})`, { transport: true });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new RpcError(`${method}: malformed JSON-RPC response`, { transport: true });
+    }
     if (body.error) {
       throw new RpcError(`${method}: ${body.error.message ?? 'error'}`, {
         code: body.error.code,
         data: body.error.data,
       });
+    }
+    if (!Object.prototype.hasOwnProperty.call(body, 'result')) {
+      throw new RpcError(`${method}: JSON-RPC response missing result`, { transport: true });
     }
     return body.result;
   };
@@ -242,18 +253,19 @@ async function balanceOf(rpc, token, holder, block) {
 // Recent Transfer participants, newest first, so a token with activity has candidate holders
 // without needing an indexer. Pools and routers dominate this set, which is what we want.
 export async function recentParticipants(rpc, token, latest, options = DEFAULTS) {
+  const tokenAddress = String(token).toLowerCase();
   const seen = new Set();
   let to = latest;
   for (let chunk = 0; chunk < options.maxLogChunks && to >= 0n; chunk += 1) {
     const from = to - BigInt(options.logChunkBlocks) + 1n > 0n ? to - BigInt(options.logChunkBlocks) + 1n : 0n;
     const logs = await rpc('eth_getLogs', [
-      { address: token, topics: [TRANSFER_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` },
+      { address: tokenAddress, topics: [TRANSFER_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` },
     ]);
     for (const log of [...logs].reverse()) {
       for (const topic of [log.topics?.[1], log.topics?.[2]]) {
         if (topic) {
           const address = topicAddress(topic);
-          if (!EXCLUDED_HOLDERS.has(address) && address !== token) {
+          if (!EXCLUDED_HOLDERS.has(address) && address !== tokenAddress) {
             seen.add(address);
           }
         }
@@ -283,17 +295,18 @@ export async function loadPairSources() {
 // return the zero address for a missing pair; a reverting lookup is treated the same way. A lookup
 // that fails for another reason (an RPC error) is recorded in `errors` and the rest still run.
 export async function discoverPairs(rpc, token, sources, block, errors = []) {
+  const tokenAddress = String(token).toLowerCase();
   const pairs = new Map();
   for (const factory of sources?.factories ?? []) {
     for (const quote of sources.quoteTokens ?? []) {
-      if (quote.toLowerCase() === token) {
+      if (quote.toLowerCase() === tokenAddress) {
         continue;
       }
       let calls = [];
       if (factory.kind === 'v2') {
-        calls = [GET_PAIR + addressWord(token) + addressWord(quote)];
+        calls = [GET_PAIR + addressWord(tokenAddress) + addressWord(quote)];
       } else if (factory.kind === 'solidly') {
-        calls = [0, 1].map((stable) => GET_POOL + addressWord(token) + addressWord(quote) + word(stable));
+        calls = [0, 1].map((stable) => GET_POOL + addressWord(tokenAddress) + addressWord(quote) + word(stable));
       }
       for (const data of calls) {
         let value;
@@ -361,7 +374,7 @@ function probeOverrides(holder, pairCode, extra = []) {
 }
 
 // One transfer from the holder to a fresh address. Returns { received } when it completed,
-// { reverted } when the token reverted it, or undefined when it could not be measured.
+// { reverted } when the token reverted it, or { error } when it could not be measured.
 async function probeOneWay(rpc, token, holder, amount, block, pairCode) {
   try {
     const result = await rpc('eth_call', [
@@ -370,9 +383,11 @@ async function probeOneWay(rpc, token, holder, amount, block, pairCode) {
       probeOverrides(holder, pairCode, [PROBE_RECIPIENT]),
     ]);
     const [received] = decodeWords(result);
-    return received === undefined ? undefined : { received };
+    return received === undefined ? { error: 'one-way probe returned no data' } : { received };
   } catch (error) {
-    return isExecutionRevert(error) ? { reverted: typeof error.data === 'string' ? error.data : '' } : undefined;
+    return isExecutionRevert(error)
+      ? { reverted: typeof error.data === 'string' ? error.data : '' }
+      : { error: error?.message ?? String(error) };
   }
 }
 
@@ -397,7 +412,7 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
     ]);
     const [received, returned, spent, spentReturning] = decodeWords(result);
     if ([received, returned, spent, spentReturning].some((value) => value === undefined)) {
-      return { status: 'inconclusive', reason: 'probe did not return all balance deltas', holder, amount };
+      return { status: 'inconclusive', code: 'rpc-error', reason: 'probe did not return all balance deltas', holder, amount };
     }
     const deltas = { received, returned, spent, spentReturning };
     const classification = classifyRoundTrip(amount, deltas, options.toleranceBps);
@@ -420,15 +435,21 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
     if (isExecutionRevert(error)) {
       const revertData = typeof error.data === 'string' ? error.data : '';
       const collateralError = AAVE_COLLATERAL_ERRORS.get(revertData.toLowerCase());
-      if (collateralError && await getAaveReserve?.()) {
-        return { status: 'collateral-limited', reason: `Aave holder collateral validation: ${collateralError}`, holder, amount };
+      if (collateralError && getAaveReserve) {
+        try {
+          if (await getAaveReserve()) {
+            return { status: 'collateral-limited', reason: `Aave holder collateral validation: ${collateralError}`, holder, amount };
+          }
+        } catch (aaveError) {
+          return { status: 'inconclusive', code: 'rpc-error', reason: aaveError?.message ?? String(aaveError), holder, amount };
+        }
       }
       const data = revertData ? ` (${describeRevert(revertData)})` : '';
       if (options.pair) {
         // A pair's round trip is a buy and then a sell. Measure the buy on its own: a short buy
         // is a fee whatever made the round trip revert.
         const buy = await probeOneWay(rpc, token, holder, amount, block, options.pairCode);
-        if (buy?.received !== undefined && buy.received < amount - (amount * BigInt(options.toleranceBps)) / 10_000n) {
+        if (buy.received !== undefined && buy.received < amount - (amount * BigInt(options.toleranceBps)) / 10_000n) {
           return {
             status: 'restricted',
             reason: `recipient received ${buy.received} of ${amount} out of the pair (fee-on-transfer); the round trip reverted${data}`,
@@ -438,7 +459,7 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
             sendFeeBps: feeBps(amount, buy.received),
           };
         }
-        if (buy?.received !== undefined) {
+        if (buy.received !== undefined) {
           // The buy delivered in full and the sell into the pair reverted. That may be a real sell
           // restriction or an artifact of the simulation, so the pair is left unresolved; checkToken
           // never reports such a token as safe.
@@ -451,23 +472,30 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
             received: buy.received,
           };
         }
-        // The buy reverted too. A bare transfer out of a pair is not a swap: no quote token came in
-        // first, so a token that guards against liquidity removal can reject it while real swaps
-        // work. Only a measured shortfall marks a pair restricted; a revert leaves it unresolved.
-        const buyData = buy?.reverted ? ` (${describeRevert(buy.reverted)})` : '';
+        if (buy.reverted !== undefined) {
+          // The buy reverted too. A bare transfer out of a pair is not a swap: no quote token came in
+          // first, so a token that guards against liquidity removal can reject it while real swaps
+          // work. Only a measured shortfall marks a pair restricted; a revert leaves it unresolved.
+          const buyData = buy.reverted ? ` (${describeRevert(buy.reverted)})` : '';
+          return {
+            status: 'inconclusive',
+            code: 'pair-reverted',
+            reason: `transfer out of the pair reverted${buyData}; a swap may still work`,
+            holder,
+            amount,
+          };
+        }
         return {
           status: 'inconclusive',
-          code: 'pair-reverted',
-          reason: buy?.reverted !== undefined
-            ? `transfer out of the pair reverted${buyData}; a swap may still work`
-            : `transfer through the pair reverted${data}, and the buy leg could not be measured`,
+          code: 'rpc-error',
+          reason: `transfer through the pair reverted${data}, and the buy leg could not be measured: ${buy.error}`,
           holder,
           amount,
         };
       }
       return { status: 'restricted', reason: `transfer reverted${data}`, holder, amount };
     }
-    return { status: 'inconclusive', reason: error?.message ?? String(error), holder, amount };
+    return { status: 'inconclusive', code: 'rpc-error', reason: error?.message ?? String(error), holder, amount };
   }
 }
 
@@ -526,8 +554,8 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
       return { status: 'inconclusive', code: 'no-holder', reason, pairs, probes: [] };
     }
     let aaveReserve;
-    const getAaveReserve = token.chainId === 137
-      ? () => aaveReserve ??= polygonAaveReserve(rpc, address, block)
+    const getAaveReserve = hasAaveV3Pools(token.chainId)
+      ? () => aaveReserve ??= aaveV3Reserve(rpc, token.chainId, address, block)
       : undefined;
     const probes = [];
     for (const { holder, balance, pool } of balances) {
@@ -577,6 +605,15 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         probes,
       };
     }
+    for (const probe of probes) {
+      if (probe.status === 'inconclusive' && (!probe.pool || probe.code === 'rpc-error')) {
+        const where = probe.pool ? `${probe.pool} pair ${probe.holder}` : `holder ${probe.holder}`;
+        errors.push(`${where} could not be probed: ${probe.reason}`);
+      }
+    }
+    if (errors.length > 0) {
+      return { ...incomplete(), block, pairs, probes };
+    }
     // Every pair is judged on its own probe: a transfer that passed in one pool or wallet says
     // nothing about another pool, so any unmeasured pair leaves the token unresolved.
     const unresolvedPair = probes.find((probe) => probe.pool && probe.status === 'inconclusive');
@@ -590,14 +627,6 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         pairs,
         probes,
       };
-    }
-    for (const probe of probes) {
-      if (!probe.pool && probe.status === 'inconclusive') {
-        errors.push(`holder ${probe.holder} could not be probed: ${probe.reason}`);
-      }
-    }
-    if (errors.length > 0) {
-      return { ...incomplete(), block, pairs, probes };
     }
     if (probes.some((probe) => probe.status === 'safe')) {
       return { status: 'safe', reason: 'a sampled holder completed both transfer legs', probes };
@@ -661,22 +690,69 @@ export function rpcUrlsFromEnv(env = process.env) {
   return urls;
 }
 
+const BOOLEAN_FLAGS = new Set(['help', 'all', 'pairs-only']);
+const VALUE_FLAGS = new Set(['base', 'chain-id', 'address', 'concurrency', 'report']);
+
+function parsePositiveInt(value, name) {
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) {
+    throw new Error(`invalid --${name}: ${value}`);
+  }
+  const num = Number(value);
+  if (!Number.isSafeInteger(num) || num <= 0) {
+    throw new Error(`invalid --${name}: ${value}`);
+  }
+  return num;
+}
+
 function parseArgs(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg.startsWith('--')) {
+    const raw = argv[i];
+    if (!raw.startsWith('--')) {
+      throw new Error(`unexpected argument: ${raw}`);
+    }
+    const arg = raw.slice(2);
+    const eqIndex = arg.indexOf('=');
+    const key = eqIndex === -1 ? arg : arg.slice(0, eqIndex);
+    if (BOOLEAN_FLAGS.has(key)) {
+      if (eqIndex !== -1) {
+        throw new Error(`--${key} does not take a value`);
+      }
+      out[key] = true;
+      continue;
+    }
+    if (!VALUE_FLAGS.has(key)) {
+      throw new Error(`unknown option: --${key}`);
+    }
+    if (eqIndex !== -1) {
+      const value = arg.slice(eqIndex + 1);
+      if (!value) {
+        throw new Error(`--${key} requires a value`);
+      }
+      out[key] = value;
       continue;
     }
     const next = argv[i + 1];
     if (!next || next.startsWith('--')) {
-      out[arg.slice(2)] = true;
-    } else {
-      out[arg.slice(2)] = next;
-      i += 1;
+      throw new Error(`--${key} requires a value`);
     }
+    out[key] = next;
+    i += 1;
   }
   return out;
+}
+
+async function writeFileAtomic(filePath, content) {
+  const dir = path.dirname(filePath);
+  await fs.mkdir(dir, { recursive: true });
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  try {
+    await fs.writeFile(tmpPath, content);
+    await fs.rename(tmpPath, filePath);
+  } catch (error) {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 function printUsage() {
@@ -717,7 +793,14 @@ export async function main(
   argv = process.argv.slice(2),
   { env = process.env, rootDir, makeRpc = createRpc, pairSources: injectedPairSources } = {},
 ) {
-  const args = parseArgs(argv);
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    console.error(error.message);
+    printUsage();
+    return 2;
+  }
   if (args.help) {
     printUsage();
     return 0;
@@ -725,11 +808,32 @@ export async function main(
   const root = rootDir ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const audit = Boolean(args.all);
 
+  let chainId;
+  let concurrency;
+  try {
+    chainId = args['chain-id'] === undefined ? undefined : parsePositiveInt(args['chain-id'], 'chain-id');
+    concurrency = args.concurrency === undefined ? (audit ? 8 : 1) : parsePositiveInt(args.concurrency, 'concurrency');
+  } catch (error) {
+    console.error(error.message);
+    printUsage();
+    return 2;
+  }
+
   let tokens;
   if (args.address) {
-    tokens = [{ chainId: Number(args['chain-id']), address: String(args.address).toLowerCase(), symbol: '' }];
-  } else if (audit && args['chain-id']) {
-    const chainId = Number(args['chain-id']);
+    if (chainId === undefined) {
+      console.error('--address requires --chain-id');
+      printUsage();
+      return 2;
+    }
+    const address = String(args.address).trim().toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(address)) {
+      console.error(`invalid --address: ${args.address}`);
+      printUsage();
+      return 2;
+    }
+    tokens = [{ chainId, address, symbol: '' }];
+  } else if (audit && chainId !== undefined) {
     const list = (await readListsInWorkingTree(root))[String(chainId)] ?? [];
     tokens = list.map((token) => ({ chainId, address: String(token.address).toLowerCase(), symbol: token.symbol }));
   } else if (args.base && typeof args.base === 'string') {
@@ -749,17 +853,19 @@ export async function main(
   }
 
   const options = { ...DEFAULTS, pairsOnly: Boolean(args['pairs-only']) };
-  const concurrency = Number(args.concurrency ?? (audit ? 8 : 1)) || 1;
   const pairSources = injectedPairSources ?? await loadPairSources();
   const urls = rpcUrlsFromEnv(env);
   const rpcs = new Map();
-  const chainRpc = async (chainId) => {
-    if (!rpcs.has(chainId)) {
-      const url = urls[chainId];
+  const chainRpc = (targetChainId) => {
+    if (!rpcs.has(targetChainId)) {
+      const url = urls[targetChainId];
       const rpc = url ? makeRpc(url) : undefined;
-      rpcs.set(chainId, { rpc, url, overrides: rpc ? await supportsStateOverride(rpc) : false });
+      rpcs.set(
+        targetChainId,
+        Promise.resolve(rpc ? supportsStateOverride(rpc) : false).then((overrides) => ({ rpc, url, overrides })),
+      );
     }
-    return rpcs.get(chainId);
+    return rpcs.get(targetChainId);
   };
 
   let failures = 0;
@@ -822,8 +928,8 @@ export async function main(
     console.log(`Audited ${report.length} tokens: ${JSON.stringify(sorted)}`);
   }
   if (args.report && typeof args.report === 'string') {
-    report.sort((a, b) => a.address.localeCompare(b.address));
-    await fs.writeFile(args.report, `${JSON.stringify(report, null, 2)}\n`);
+    report.sort((a, b) => a.chainId - b.chainId || a.address.localeCompare(b.address));
+    await writeFileAtomic(args.report, `${JSON.stringify(report, null, 2)}\n`);
   }
   return failures > 0 ? 1 : 0;
 }

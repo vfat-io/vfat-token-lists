@@ -10,6 +10,7 @@ import {
   RpcError,
   addedTokens,
   checkToken,
+  createRpc,
   describeRevert,
   classifyRoundTrip,
   main,
@@ -17,9 +18,11 @@ import {
   feeBps,
   minMeasurableAmount,
   pairProbeAmount,
+  recentParticipants,
   rpcUrlsFromEnv,
   supportsStateOverride,
 } from '../scripts/check-transfer-safety.mjs';
+import { AAVE_V3_POOLS } from '../scripts/transfer-probe/aave.mjs';
 import { PAIR_CODE_ADDRESS, PROBE_RECIPIENT, SELECTORS, TRANSFER_TOPIC } from '../scripts/transfer-probe/probe-contract.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -784,4 +787,211 @@ test('a token whose only pairs are dust is not reported safe', async () => {
   assert.equal(result.status, 'inconclusive');
   assert.equal(result.code, 'pair-unresolved');
   assert.match(result.reason, /below the 1000 needed to resolve the 10 bps tolerance/);
+});
+
+test('Aave V3 verification works across non-Polygon chains and multi-pool deployments', async () => {
+  const basePool = AAVE_V3_POOLS[8453][0];
+  const baseRpc = fakeRpc({
+    balances: { [POOL]: 6n },
+    roundTrip: () => [4n, 5n, 4n, 5n],
+    read(method, params) {
+      if (method === 'eth_chainId') return '0x2105';
+      const [{ to, data }] = params;
+      if (to === TOKEN && data === '0xb16a19de') return topic(USER);
+      if (to === basePool && data === '0xcff027d9' + topic(USER).slice(2)) return topic(TOKEN);
+      if (to === basePool && data === '0xd15e0053' + topic(USER).slice(2)) return `0x${word(AAVE_INDEX)}`;
+      if (to === TOKEN && data === '0x1da24f3e' + topic(POOL).slice(2)) return `0x${word(5)}`;
+      if (to === TOKEN && data === '0x1da24f3e' + topic(PROBE_RECIPIENT).slice(2)) return `0x${word(4)}`;
+      throw new Error(`unexpected ${method} for ${to}: ${data}`);
+    },
+  });
+  const baseResult = await checkToken(baseRpc, { chainId: 8453, address: TOKEN });
+  assert.equal(baseResult.status, 'safe');
+  assert.match(baseResult.probes[0].reason, /Aave scaled-balance rounding/);
+
+  // Ethereum Lido is the second configured pool on chain 1; collateral revert resolves against it.
+  const ethCore = AAVE_V3_POOLS[1][0];
+  const ethLido = AAVE_V3_POOLS[1][1];
+  const ethRpc = fakeRpc({
+    balances: { [POOL]: 6n, [USER]: 4n },
+    roundTrip: (holder, amount) => (holder === POOL ? revert('0x5b263df7') : [amount, amount]),
+    read(method, params) {
+      if (method === 'eth_chainId') return '0x1';
+      const [{ to, data }] = params;
+      if (to === TOKEN && data === '0xb16a19de') return topic(USER);
+      if (to === ethCore && data === '0xcff027d9' + topic(USER).slice(2)) return `0x${word(0n)}`;
+      if (to === ethLido && data === '0xcff027d9' + topic(USER).slice(2)) return topic(TOKEN);
+      throw new Error(`unexpected ${method} for ${to}: ${data}`);
+    },
+  });
+  const ethResult = await checkToken(ethRpc, { chainId: 1, address: TOKEN });
+  assert.equal(ethResult.status, 'safe');
+  assert.deepEqual(ethResult.probes.map(({ status }) => status), ['collateral-limited', 'safe']);
+});
+
+test('transport errors during Aave verification produce incomplete instead of restricted', async () => {
+  const rpc = fakeRpc({
+    balances: { [POOL]: 6n },
+    roundTrip: () => revert('0x6679996d'),
+    read(method, params) {
+      if (method === 'eth_call' && params[0].data === '0xb16a19de') {
+        throw new RpcError('eth_call: HTTP 502', { transport: true });
+      }
+      throw new Error(`unexpected ${method}`);
+    },
+  });
+  const result = await checkToken(rpc, { chainId: 43114, address: TOKEN });
+  assert.equal(result.status, 'inconclusive');
+  assert.equal(result.code, 'incomplete');
+  assert.match(result.reason, /HTTP 502/);
+});
+
+test('createRpc wraps malformed JSON and missing-result responses as transport RpcErrors', async () => {
+  const cases = [
+    { response: { ok: true, json: async () => { throw new SyntaxError('Unexpected token <'); } }, pattern: /invalid JSON/ },
+    { response: { ok: true, json: async () => null }, pattern: /malformed JSON-RPC/ },
+    { response: { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1 }) }, pattern: /missing result/ },
+  ];
+  for (const { response, pattern } of cases) {
+    const rpc = createRpc('http://fake', { fetchImpl: async () => response });
+    await assert.rejects(
+      () => rpc('eth_blockNumber', []),
+      (error) => error instanceof RpcError && error.transport === true && pattern.test(error.message),
+    );
+  }
+});
+
+test('pair RPC transport failures report incomplete instead of pair-unresolved', async () => {
+  const getCodeFailed = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000_000n },
+    logs: [],
+    fail: (method) => method === 'eth_getCode',
+    roundTrip: () => revert('0x'),
+    oneWay: (_holder, amount) => amount,
+  });
+  const codeResult = await checkToken(getCodeFailed, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(codeResult.status, 'inconclusive');
+  assert.equal(codeResult.code, 'incomplete');
+  assert.match(codeResult.reason, /code of pair 0x0+b9 could not be read/);
+
+  const probeTransportFailed = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000_000n },
+    logs: [],
+    fail: (method, data) => method === 'eth_call' && data?.startsWith(SELECTORS.probeRoundTrip),
+    roundTrip: (_holder, amount) => [amount, amount],
+  });
+  const probeResult = await checkToken(probeTransportFailed, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(probeResult.status, 'inconclusive');
+  assert.equal(probeResult.code, 'incomplete');
+  assert.match(probeResult.reason, /TestSwap pair 0x0+b9 could not be probed: eth_call: HTTP 429/);
+
+  const oneWayTransportFailed = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000_000n },
+    logs: [],
+    fail: (method, data) => method === 'eth_call' && data?.startsWith(SELECTORS.probe),
+    roundTrip: () => revert('0x'),
+  });
+  const oneWayResult = await checkToken(oneWayTransportFailed, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+  assert.equal(oneWayResult.status, 'inconclusive');
+  assert.equal(oneWayResult.code, 'incomplete');
+  assert.match(oneWayResult.reason, /buy leg could not be measured: eth_call: HTTP 429/);
+});
+
+test('discoverPairs and recentParticipants normalize mixed-case token addresses', async () => {
+  const mixedToken = `0x${TOKEN.slice(2).toUpperCase()}`;
+  const mixedQuote = `0x${QUOTE.slice(2).toUpperCase()}`;
+  const rpc = fakeRpc({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    logs: [{ topics: [TRANSFER_TOPIC, topic(TOKEN), topic(USER)] }],
+  });
+  assert.deepEqual(
+    await discoverPairs(rpc, mixedQuote, SOURCES, 'latest'),
+    [],
+    'skips self-quote pair regardless of input address casing',
+  );
+  assert.deepEqual(
+    await recentParticipants(rpc, mixedToken, 0x1000n, { ...DEFAULTS, maxLogChunks: 1 }),
+    [USER],
+    'excludes the token contract itself regardless of input address casing',
+  );
+});
+
+test('main deduplicates chainRpc initialization under concurrency and sorts multi-chain reports deterministically', async (t) => {
+  const tokenA = { chainId: 8453, address: '0x00000000000000000000000000000000000000a1', symbol: 'A1' };
+  const tokenB = { chainId: 8453, address: '0x00000000000000000000000000000000000000a2', symbol: 'A2' };
+  const tokenC = { chainId: 8453, address: '0x00000000000000000000000000000000000000a3', symbol: 'A3' };
+  const tokenD = { chainId: 8453, address: '0x00000000000000000000000000000000000000a4', symbol: 'A4' };
+  const root = await gitFixture([tokenA, tokenB, tokenC, tokenD], [tokenA, tokenB, tokenC, tokenD]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const reportPath = path.join(root, 'nested', 'report.json');
+  let makeRpcCalls = 0;
+  let overrideCalls = 0;
+  const makeRpc = () => {
+    makeRpcCalls += 1;
+    const base = fakeRpc({
+      balances: { [USER]: 1_000_000n },
+      logs: [{ topics: [TRANSFER_TOPIC, topic(USER), topic(POOL)] }],
+      roundTrip: (_holder, amount) => [amount, amount],
+    });
+    return async (method, params) => {
+      if (method === 'eth_call' && params[0].data.startsWith(SELECTORS.magicThrough)) {
+        overrideCalls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return base(method, params);
+    };
+  };
+  const { code } = await captureLog(() =>
+    main(['--chain-id=8453', '--all', '--concurrency=4', `--report=${reportPath}`], {
+      rootDir: root, env: { RPC_URL_8453: 'http://fake' }, makeRpc, pairSources: {},
+    }),
+  );
+  assert.equal(code, 0);
+  assert.equal(makeRpcCalls, 1);
+  assert.equal(overrideCalls, 1);
+  const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
+  assert.deepEqual(report.map((entry) => entry.address), [tokenA.address, tokenB.address, tokenC.address, tokenD.address]);
+
+  // Multi-chain diff with the same address across two chains sorts by (chainId, address).
+  await fs.writeFile(path.join(root, 'tokenLists', '1.json'), JSON.stringify([{ chainId: 1, address: TOKEN, symbol: 'SAME' }]));
+  await fs.writeFile(path.join(root, 'tokenLists', '8453.json'), JSON.stringify([tokenA, tokenB, tokenC, tokenD, { chainId: 8453, address: TOKEN, symbol: 'SAME' }]));
+  const multiReportPath = path.join(root, 'nested', 'multi-report.json');
+  const multi = await captureLog(() =>
+    main(['--base', 'HEAD', '--report', multiReportPath], {
+      rootDir: root, env: {}, pairSources: {},
+    }),
+  );
+  assert.equal(multi.code, 0);
+  const multiReport = JSON.parse(await fs.readFile(multiReportPath, 'utf8'));
+  assert.deepEqual(multiReport.map(({ chainId, address }) => [chainId, address]), [
+    [1, TOKEN],
+    [8453, TOKEN],
+  ]);
+});
+
+test('main rejects unknown options and invalid CLI parameter values with exit code 2', async () => {
+  const cases = [
+    ['--unknown'],
+    ['--address', TOKEN],
+    ['--chain-id', '8453', '--address', 'not-an-address'],
+    ['--chain-id', '0', '--all'],
+    ['--chain-id', '1abc', '--all'],
+    ['--chain-id', '8453', '--all', '--concurrency', '0'],
+    ['--chain-id', '8453', '--all', '--concurrency', '0.5'],
+    ['--chain-id', '8453', '--all', '--concurrency', 'Infinity'],
+    ['--all=true'],
+  ];
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    for (const argv of cases) {
+      const { code } = await captureLog(() => main(argv, { env: {} }));
+      assert.equal(code, 2, `expected exit code 2 for ${argv.join(' ')}`);
+    }
+  } finally {
+    console.error = originalError;
+  }
 });

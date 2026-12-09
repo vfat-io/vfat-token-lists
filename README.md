@@ -86,11 +86,11 @@ their transfers cannot be verified:
 
 The sample is bounded; a passing result does not establish safety for pools outside it.
 
-For Polygon Aave V3, the checker verifies each aToken against the official Pool at the
-same block as the simulation. A balance difference is attributed to rounding only if every
-measured delta matches the scaled-balance calculation on both legs. Aave's two borrower
-collateral errors are reported for the affected holders. Passing still requires a successful
-round trip and no other transfer failure among the sampled holders.
+For Aave V3 deployments (`scripts/transfer-probe/aave.mjs`), the checker verifies each aToken
+against the chain's official Pool(s) at the same block as the simulation. A balance difference is
+attributed to rounding only if every measured delta matches the scaled-balance calculation on both
+legs. Aave's two borrower collateral errors are reported for the affected holders. Passing still
+requires a successful round trip and no other transfer failure among the sampled holders.
 
 Run it locally before adding a token:
 
