@@ -6268,5 +6268,11 @@
     "address": "0xb783f2d2e031a7c4aa48aedac4c58be85bfa04d3",
     "symbol": "INJ",
     "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0xa87ee81b2c0bc659307ca2d9ffdc38514dd85263",
+    "symbol": "ANTS",
+    "decimals": 18
   }
 ]
