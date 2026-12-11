@@ -92,10 +92,32 @@ function fakeRpc({ balances, roundTrip, overrides = true, logs, read, pairs = {}
     if (read) {
       return read(method, params);
     }
+    if (method === 'eth_call' && params[0].data === '0xb16a19de') {
+      return '0x'; // A regular ERC-20 without UNDERLYING_ASSET_ADDRESS().
+    }
     throw new Error(`unexpected ${method}`);
   };
   rpc.calls = calls;
   return rpc;
+}
+
+function rpcWithResponse(rpc, matches, envelope, status = 200) {
+  return createRpc('https://rpc.example', {
+    async fetchImpl(_url, { body }) {
+      const { id, method, params } = JSON.parse(body);
+      if (matches(method, params)) {
+        return { ok: status === 200, status, json: async () => ({ jsonrpc: '2.0', id, ...envelope }) };
+      }
+      let reply;
+      try {
+        reply = { result: await rpc(method, params) };
+      } catch (error) {
+        assert.ok(error instanceof RpcError && !error.transport, error.message);
+        reply = { error: { code: error.code, message: error.message.replace(`${method}: `, ''), data: error.data } };
+      }
+      return { ok: true, json: async () => ({ jsonrpc: '2.0', id, ...reply }) };
+    },
+  });
 }
 
 test('addedTokens returns only tokens missing from the base lists', () => {
@@ -789,9 +811,11 @@ test('a token whose only pairs are dust is not reported safe', async () => {
   assert.match(result.reason, /below the 1000 needed to resolve the 10 bps tolerance/);
 });
 
-test('Aave V3 verification works across non-Polygon chains and multi-pool deployments', async () => {
+const BASE_AAVE = { chainId: 8453, address: TOKEN };
+
+function baseRoundingRpc() {
   const basePool = AAVE_V3_POOLS[8453][0];
-  const baseRpc = fakeRpc({
+  return fakeRpc({
     balances: { [POOL]: 6n },
     roundTrip: () => [4n, 5n, 4n, 5n],
     read(method, params) {
@@ -805,7 +829,10 @@ test('Aave V3 verification works across non-Polygon chains and multi-pool deploy
       throw new Error(`unexpected ${method} for ${to}: ${data}`);
     },
   });
-  const baseResult = await checkToken(baseRpc, { chainId: 8453, address: TOKEN });
+}
+
+test('Aave V3 verification works across non-Polygon chains and multi-pool deployments', async () => {
+  const baseResult = await checkToken(baseRoundingRpc(), BASE_AAVE);
   assert.equal(baseResult.status, 'safe');
   assert.match(baseResult.probes[0].reason, /Aave scaled-balance rounding/);
 
@@ -819,7 +846,7 @@ test('Aave V3 verification works across non-Polygon chains and multi-pool deploy
       if (method === 'eth_chainId') return '0x1';
       const [{ to, data }] = params;
       if (to === TOKEN && data === '0xb16a19de') return topic(USER);
-      if (to === ethCore && data === '0xcff027d9' + topic(USER).slice(2)) return `0x${word(0n)}`;
+      if (to === ethCore && data === '0xcff027d9' + topic(USER).slice(2)) revert('0x');
       if (to === ethLido && data === '0xcff027d9' + topic(USER).slice(2)) return topic(TOKEN);
       throw new Error(`unexpected ${method} for ${to}: ${data}`);
     },
@@ -827,6 +854,75 @@ test('Aave V3 verification works across non-Polygon chains and multi-pool deploy
   const ethResult = await checkToken(ethRpc, { chainId: 1, address: TOKEN });
   assert.equal(ethResult.status, 'safe');
   assert.deepEqual(ethResult.probes.map(({ status }) => status), ['collateral-limited', 'safe']);
+});
+
+function callWithData(prefix) {
+  return (method, params) => method === 'eth_call' && params[0].data.startsWith(prefix);
+}
+
+const AAVE_CONTRACT_READS = [
+  ['UNDERLYING_ASSET_ADDRESS', callWithData('0xb16a19de')],
+  ['getReserveAToken', callWithData('0xcff027d9')],
+  ['getReserveNormalizedIncome', callWithData('0xd15e0053')],
+  ['scaledBalanceOf(holder)', callWithData('0x1da24f3e' + topic(POOL).slice(2))],
+  ['scaledBalanceOf(recipient)', callWithData('0x1da24f3e' + topic(PROBE_RECIPIENT).slice(2))],
+];
+const isChainIdRead = (method) => method === 'eth_chainId';
+
+test('non-revert RPC failures at any Aave rounding read leave the token incomplete', async () => {
+  const failures = [
+    { code: -32005, message: 'rate limit exceeded' },
+    { code: -32000, message: 'missing trie node' },
+    { code: -32603, message: 'upstream server unavailable', data: '0x' },
+    { code: -32603, message: 'Internal JSON-RPC error.', data: { originalError: { code: -32000, message: 'state unavailable' } } },
+    { code: -32002, message: 'request timed out' },
+  ];
+  for (const [name, matches] of [...AAVE_CONTRACT_READS, ['eth_chainId', isChainIdRead]]) {
+    for (const error of failures) {
+      const rpc = rpcWithResponse(baseRoundingRpc(), matches, { error });
+      const result = await checkToken(rpc, BASE_AAVE);
+      assert.equal(result.status, 'inconclusive', `${name}: ${error.message}`);
+      assert.equal(result.code, 'incomplete', name);
+      assert.ok(result.reason.includes(error.message), `${name}: ${result.reason}`);
+    }
+    const rpc = rpcWithResponse(baseRoundingRpc(), matches, {}, 503);
+    const result = await checkToken(rpc, BASE_AAVE);
+    assert.equal(result.status, 'inconclusive', name);
+    assert.equal(result.code, 'incomplete', name);
+    assert.match(result.reason, /HTTP 503/);
+  }
+});
+
+test('Aave contract reverts and missing optional return data fall back to the measured restriction', async () => {
+  const responses = [
+    { error: { code: 3, message: 'execution reverted', data: '0x' } },
+    { error: { code: -32000, message: 'execution reverted: unknown selector', data: '0x1b97a875' } },
+    { error: { code: -32603, message: 'VM Exception while processing transaction: revert' } },
+    { error: { code: -32603, message: 'Internal JSON-RPC error.', data: { originalError: { code: 3, data: '0x1b97a875' } } } },
+    { error: { code: -32015, message: 'VM execution error.', data: 'Reverted 0x' } },
+    { result: '0x' },
+  ];
+  for (const [name, matches] of AAVE_CONTRACT_READS) {
+    for (const response of responses) {
+      const rpc = rpcWithResponse(baseRoundingRpc(), matches, response);
+      const result = await checkToken(rpc, BASE_AAVE);
+      assert.equal(result.status, 'restricted', `${name}: ${JSON.stringify(response)}`);
+      assert.match(result.reason, /holder spent 4 to send 3/);
+    }
+  }
+});
+
+test('chain ID read failures cannot be treated as token execution reverts', async () => {
+  for (const response of [
+    { error: { code: 3, message: 'execution reverted' } },
+    { result: '' },
+  ]) {
+    const rpc = rpcWithResponse(baseRoundingRpc(), isChainIdRead, response);
+    const result = await checkToken(rpc, BASE_AAVE);
+    assert.equal(result.status, 'inconclusive');
+    assert.equal(result.code, 'incomplete');
+    assert.match(result.reason, /eth_chainId/);
+  }
 });
 
 test('transport errors during Aave verification produce incomplete instead of restricted', async () => {
@@ -898,6 +994,48 @@ test('pair RPC transport failures report incomplete instead of pair-unresolved',
   assert.equal(oneWayResult.status, 'inconclusive');
   assert.equal(oneWayResult.code, 'incomplete');
   assert.match(oneWayResult.reason, /buy leg could not be measured: eth_call: HTTP 429/);
+});
+
+test('non-revert RPC errors preserve incomplete coverage across pair reads and probes', async () => {
+  const error = { code: -32000, message: 'upstream unavailable after state was reverted', data: '0x' };
+  for (const matches of [
+    callWithData('0xe6a43905'),
+    callWithData(SELECTORS.balanceOf),
+    (method) => method === 'eth_getCode',
+    callWithData(SELECTORS.probeRoundTrip),
+    callWithData(SELECTORS.probe),
+  ]) {
+    const fixture = fakeRpc({
+      pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+      balances: { [PAIR]: 1_000_000_000n },
+      logs: [],
+      roundTrip: () => revert('0x'),
+      oneWay: (_holder, amount) => amount / 2n,
+    });
+    const rpc = rpcWithResponse(fixture, matches, { error });
+    const result = await checkToken(rpc, { chainId: 56, address: TOKEN }, DEFAULTS, SOURCES);
+    assert.equal(result.status, 'inconclusive', result.reason);
+    assert.equal(result.code, 'incomplete', result.reason);
+    assert.ok(result.reason.includes(error.message), result.reason);
+  }
+});
+
+test('state override preflight distinguishes RPC failure from unsupported overrides', async () => {
+  const cases = [
+    { error: { code: -32005, message: 'rate limit exceeded' }, code: 1, reason: /could not be checked:.*rate limit exceeded/ },
+    { http: 503, code: 1, reason: /could not be checked:.*HTTP 503/ },
+    { error: { code: -32602, message: 'too many arguments, want at most 2' }, code: 0, reason: /does not support eth_call state overrides/ },
+  ];
+  for (const { error, http, code: expected, reason } of cases) {
+    const makeRpc = () => rpcWithResponse(fakeRpc(), callWithData(SELECTORS.magicThrough), { error }, http);
+    const { code, output } = await captureLog(() =>
+      main(['--chain-id', '8453', '--address', TOKEN], {
+        env: { RPC_URL_8453: 'https://rpc.example' }, makeRpc, pairSources: {},
+      }),
+    );
+    assert.equal(code, expected, output);
+    assert.match(output, reason);
+  }
 });
 
 test('discoverPairs and recentParticipants normalize mixed-case token addresses', async () => {

@@ -38,6 +38,9 @@ import {
   TRANSFER_PROBE_RUNTIME_BYTECODE,
   TRANSFER_TOPIC,
 } from './transfer-probe/probe-contract.mjs';
+import { RpcError, createRpc, executionRevertData, isExecutionRevert } from './transfer-probe/rpc.mjs';
+
+export { RpcError, createRpc, isExecutionRevert } from './transfer-probe/rpc.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -116,64 +119,6 @@ async function readListsInWorkingTree(rootDir) {
   return lists;
 }
 
-// ---------- JSON-RPC ----------
-
-export class RpcError extends Error {
-  constructor(message, { code, data, transport = false } = {}) {
-    super(message);
-    this.code = code;
-    this.data = data;
-    this.transport = transport;
-  }
-}
-
-export function createRpc(url, { fetchImpl = fetch, timeoutMs = 30_000 } = {}) {
-  let id = 0;
-  return async function rpc(method, params) {
-    let response;
-    try {
-      response = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      throw new RpcError(`${method}: ${error?.message ?? error}`, { transport: true });
-    }
-    if (!response.ok) {
-      throw new RpcError(`${method}: HTTP ${response.status}`, { transport: true });
-    }
-    let body;
-    try {
-      body = await response.json();
-    } catch (error) {
-      throw new RpcError(`${method}: invalid JSON response (${error?.message ?? error})`, { transport: true });
-    }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new RpcError(`${method}: malformed JSON-RPC response`, { transport: true });
-    }
-    if (body.error) {
-      throw new RpcError(`${method}: ${body.error.message ?? 'error'}`, {
-        code: body.error.code,
-        data: body.error.data,
-      });
-    }
-    if (!Object.prototype.hasOwnProperty.call(body, 'result')) {
-      throw new RpcError(`${method}: JSON-RPC response missing result`, { transport: true });
-    }
-    return body.result;
-  };
-}
-
-export function isExecutionRevert(error) {
-  if (!(error instanceof RpcError) || error.transport) {
-    return false;
-  }
-  const message = String(error.message).toLowerCase();
-  return error.code === 3 || message.includes('reverted') || /vm exception.*revert/.test(message);
-}
-
 // ---------- ABI helpers ----------
 
 const ERROR_STRING_SELECTOR = '0x08c379a0';
@@ -236,8 +181,17 @@ export async function supportsStateOverride(rpc) {
       },
     ]);
     return decodeWords(result)[0] === TRANSFER_PROBE_MAGIC;
-  } catch {
-    return false;
+  } catch (error) {
+    if (isExecutionRevert(error)) {
+      return false;
+    }
+    if (error instanceof RpcError && !error.transport && (
+      (error.code === -32602 && /^eth_call: too many (?:arguments|parameters|params)\b/i.test(error.message)) ||
+      /^eth_call: (?:state overrides? (?:are )?(?:not supported|disabled)|unsupported state overrides?)\b/i.test(error.message)
+    )) {
+      return false;
+    }
+    throw error;
   }
 }
 
@@ -385,8 +339,9 @@ async function probeOneWay(rpc, token, holder, amount, block, pairCode) {
     const [received] = decodeWords(result);
     return received === undefined ? { error: 'one-way probe returned no data' } : { received };
   } catch (error) {
-    return isExecutionRevert(error)
-      ? { reverted: typeof error.data === 'string' ? error.data : '' }
+    const reverted = executionRevertData(error);
+    return reverted !== undefined
+      ? { reverted }
       : { error: error?.message ?? String(error) };
   }
 }
@@ -432,8 +387,8 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
       returnFeeBps: feeBps(received, returned),
     };
   } catch (error) {
-    if (isExecutionRevert(error)) {
-      const revertData = typeof error.data === 'string' ? error.data : '';
+    const revertData = executionRevertData(error);
+    if (revertData !== undefined) {
       const collateralError = AAVE_COLLATERAL_ERRORS.get(revertData.toLowerCase());
       if (collateralError && getAaveReserve) {
         try {
@@ -580,6 +535,7 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
           pairCode = typeof code === 'string' && code.length > 2 ? code : undefined;
         } catch (error) {
           errors.push(`code of pair ${holder} could not be read: ${error?.message ?? error}`);
+          continue;
         }
         probeOptions = { ...options, pair: true, pairCode, probeAmount: amount };
       }
@@ -862,7 +818,10 @@ export async function main(
       const rpc = url ? makeRpc(url) : undefined;
       rpcs.set(
         targetChainId,
-        Promise.resolve(rpc ? supportsStateOverride(rpc) : false).then((overrides) => ({ rpc, url, overrides })),
+        Promise.resolve(rpc ? supportsStateOverride(rpc) : false).then(
+          (overrides) => ({ rpc, url, overrides }),
+          (error) => ({ rpc, url, overrideFailure: `state override check failed: ${error?.message ?? error}` }),
+        ),
       );
     }
     return rpcs.get(targetChainId);
@@ -883,18 +842,20 @@ export async function main(
     const label = token.symbol
       ? `${token.symbol} on chain ${token.chainId} (${token.address})`
       : `${token.address} on chain ${token.chainId}`;
-    const { rpc, url, overrides } = await chainRpc(token.chainId);
+    const { rpc, url, overrides, overrideFailure } = await chainRpc(token.chainId);
     if (!url) {
       console.log(`::warning::Transfer safety not checked for ${label}: no RPC configured for chain ${token.chainId}`);
       report.push({ ...token, status: 'unchecked', reason: 'no RPC configured' });
       return;
     }
-    if (!overrides) {
+    if (!overrides && !overrideFailure) {
       console.log(`::warning::Transfer safety not checked for ${label}: the chain ${token.chainId} RPC does not support eth_call state overrides`);
       report.push({ ...token, status: 'unchecked', reason: 'RPC does not support state overrides' });
       return;
     }
-    const result = await checkToken(rpc, token, options, pairSources[String(token.chainId)]);
+    const result = overrideFailure
+      ? { status: 'inconclusive', code: 'incomplete', reason: overrideFailure, probes: [] }
+      : await checkToken(rpc, token, options, pairSources[String(token.chainId)]);
     report.push({ ...token, ...jsonSafe(result) });
     if (!audit) {
       for (const probe of result.probes) {
