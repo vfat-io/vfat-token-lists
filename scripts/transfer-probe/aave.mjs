@@ -1,4 +1,5 @@
 import { PROBE_RECIPIENT } from './probe-contract.mjs';
+import { RpcError, isExecutionRevert } from './rpc.mjs';
 
 // Official Aave V3 Pool contracts from https://github.com/aave-dao/aave-address-book
 export const AAVE_V3_POOLS = Object.freeze({
@@ -49,11 +50,20 @@ function addressWord(address) {
 }
 
 async function callWord(rpc, to, data, block) {
-  const result = await rpc('eth_call', [{ to, data }, block]);
-  if (!/^0x[0-9a-f]{64}$/i.test(result)) {
-    throw new Error('expected one ABI word');
+  let result;
+  try {
+    result = await rpc('eth_call', [{ to, data }, block]);
+  } catch (error) {
+    if (isExecutionRevert(error)) {
+      return null;
+    }
+    throw error;
   }
-  return result.toLowerCase();
+  if (typeof result !== 'string' || !/^0x(?:[0-9a-f]{2})*$/i.test(result)) {
+    throw new RpcError('eth_call: invalid return data for Aave verification');
+  }
+  // A fallback for an absent method may return empty bytes or a different ABI shape.
+  return result.length === 66 ? result.toLowerCase() : null;
 }
 
 export async function aaveV3Reserve(rpc, chainId, token, block) {
@@ -62,80 +72,61 @@ export async function aaveV3Reserve(rpc, chainId, token, block) {
     return null;
   }
   // Check UNDERLYING_ASSET_ADDRESS() first so non-Aave tokens short-circuit without extra RPC calls.
-  let underlyingWord;
-  try {
-    underlyingWord = await callWord(rpc, token, SELECTORS.underlyingAsset, block);
-  } catch (error) {
-    if (error?.transport) {
-      throw error;
-    }
+  const underlyingWord = await callWord(rpc, token, SELECTORS.underlyingAsset, block);
+  if (!underlyingWord?.startsWith('0x000000000000000000000000')) {
     return null;
   }
-  if (!underlyingWord.startsWith('0x000000000000000000000000')) {
-    return null;
+  const rpcChainId = await rpc('eth_chainId', []);
+  if (typeof rpcChainId !== 'string' || !/^0x[0-9a-f]+$/i.test(rpcChainId)) {
+    throw new RpcError('eth_chainId: invalid chain ID');
   }
-  let rpcChainId;
-  try {
-    rpcChainId = BigInt(await rpc('eth_chainId', []));
-  } catch (error) {
-    if (error?.transport) {
-      throw error;
-    }
-    return null;
-  }
-  if (rpcChainId !== BigInt(chainId)) {
+  if (BigInt(rpcChainId) !== BigInt(chainId)) {
     return null;
   }
   const expectedTokenWord = '0x' + addressWord(token);
   for (const pool of pools) {
-    try {
-      const registeredAToken = await callWord(rpc, pool, SELECTORS.reserveAToken + underlyingWord.slice(2), block);
-      if (registeredAToken === expectedTokenWord) {
-        return { pool, underlyingWord };
-      }
-    } catch (error) {
-      if (error?.transport) {
-        throw error;
-      }
+    const registeredAToken = await callWord(rpc, pool, SELECTORS.reserveAToken + underlyingWord.slice(2), block);
+    if (registeredAToken === expectedTokenWord) {
+      return { pool, underlyingWord };
     }
   }
   return null;
 }
 
 export async function matchesAaveRounding(rpc, token, reserve, holder, amount, actual, block) {
-  try {
-    const income = await callWord(rpc, reserve.pool, SELECTORS.normalizedIncome + reserve.underlyingWord.slice(2), block);
-    const index = BigInt(income);
-    if (index < RAY) {
-      return false;
-    }
-    const scaledBalance = async (account) =>
-      BigInt(await callWord(rpc, token, SELECTORS.scaledBalance + addressWord(account), block));
-    const holderBefore = await scaledBalance(holder);
-    const recipientBefore = await scaledBalance(PROBE_RECIPIENT);
-
-    // Aave V3 uses ceil for scaled transfers and floor for displayed balances.
-    // The probe sends the measured recipient increase back to the original holder.
-    const balance = (scaled) => scaled * index / RAY;
-    const scaledAmount = (raw) => (raw * RAY + index - 1n) / index;
-    const sent = scaledAmount(amount);
-    if (sent > holderBefore) {
-      return false;
-    }
-    const spent = balance(holderBefore) - balance(holderBefore - sent);
-    const received = balance(recipientBefore + sent) - balance(recipientBefore);
-    const sentBack = scaledAmount(received);
-    if (sentBack > recipientBefore + sent) {
-      return false;
-    }
-    const returned = balance(holderBefore - sent + sentBack) - balance(holderBefore - sent);
-    const spentReturning = balance(recipientBefore + sent) - balance(recipientBefore + sent - sentBack);
-    return actual.received === received && actual.spent === spent &&
-      actual.returned === returned && actual.spentReturning === spentReturning;
-  } catch (error) {
-    if (error?.transport) {
-      throw error;
-    }
+  const income = await callWord(rpc, reserve.pool, SELECTORS.normalizedIncome + reserve.underlyingWord.slice(2), block);
+  const index = income === null ? 0n : BigInt(income);
+  if (index < RAY) {
     return false;
   }
+  const scaledBalanceWord = (account) => callWord(rpc, token, SELECTORS.scaledBalance + addressWord(account), block);
+  const holderWord = await scaledBalanceWord(holder);
+  if (holderWord === null) {
+    return false;
+  }
+  const recipientWord = await scaledBalanceWord(PROBE_RECIPIENT);
+  if (recipientWord === null) {
+    return false;
+  }
+  const holderBefore = BigInt(holderWord);
+  const recipientBefore = BigInt(recipientWord);
+
+  // Aave V3 uses ceil for scaled transfers and floor for displayed balances.
+  // The probe sends the measured recipient increase back to the original holder.
+  const balance = (scaled) => scaled * index / RAY;
+  const scaledAmount = (raw) => (raw * RAY + index - 1n) / index;
+  const sent = scaledAmount(amount);
+  if (sent > holderBefore) {
+    return false;
+  }
+  const spent = balance(holderBefore) - balance(holderBefore - sent);
+  const received = balance(recipientBefore + sent) - balance(recipientBefore);
+  const sentBack = scaledAmount(received);
+  if (sentBack > recipientBefore + sent) {
+    return false;
+  }
+  const returned = balance(holderBefore - sent + sentBack) - balance(holderBefore - sent);
+  const spentReturning = balance(recipientBefore + sent) - balance(recipientBefore + sent - sentBack);
+  return actual.received === received && actual.spent === spent &&
+    actual.returned === returned && actual.spentReturning === spentReturning;
 }
