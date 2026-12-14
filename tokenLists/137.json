@@ -1231,12 +1231,6 @@
   },
   {
     "chainId": 137,
-    "symbol": "MND",
-    "decimals": 9,
-    "address": "0x1cd2528522a17b6be63012fb63ae81f3e3e29d97"
-  },
-  {
-    "chainId": 137,
     "symbol": "CPD",
     "decimals": 18,
     "address": "0x1ce4a2c355f0dcc24e32a9af19f1836d6f4f98ae"
@@ -2473,12 +2467,6 @@
     "symbol": "ARCADIUM",
     "decimals": 18,
     "address": "0x3f374ed3c8e61a0d250f275609be2219005c021e"
-  },
-  {
-    "chainId": 137,
-    "symbol": "PRAY",
-    "decimals": 18,
-    "address": "0x3f4203223440348344d730fbba18797f55dca628"
   },
   {
     "chainId": 137,
@@ -5857,12 +5845,6 @@
     "symbol": "DSLA",
     "decimals": 18,
     "address": "0xa0e390e9cea0d0e8cd40048ced9fa9ea10d71639"
-  },
-  {
-    "chainId": 137,
-    "symbol": "MIM",
-    "decimals": 18,
-    "address": "0xa12566dd315b1419e7b9f5f4e5559a7e7e48db22"
   },
   {
     "chainId": 137,
