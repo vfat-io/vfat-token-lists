@@ -127,12 +127,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "TERA",
-    "decimals": 18,
-    "address": "0x009668a9691e456972c8ec4cc84e99486308b84d"
-  },
-  {
-    "chainId": 1,
     "symbol": "BIX",
     "decimals": 18,
     "address": "0x009c43b42aefac590c719e971020575974122803"
@@ -760,12 +754,6 @@
     "symbol": "MIG",
     "decimals": 18,
     "address": "0x05a78ffea2b35aa1af438c21cf06668cf118df0a"
-  },
-  {
-    "chainId": 1,
-    "symbol": "XNO",
-    "decimals": 18,
-    "address": "0x05bbe7240de66f6480c9aeda77c1376b13393f83"
   },
   {
     "chainId": 1,
@@ -14008,12 +13996,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "PANDO",
-    "decimals": 18,
-    "address": "0x7a3c45f34ea5df6fe5f6af710ec8a04d388a71d1"
-  },
-  {
-    "chainId": 1,
     "symbol": "ZSC",
     "decimals": 18,
     "address": "0x7a41e0517a5eca4fdbc7fbeba4d4c47b9ff6dc63"
@@ -18529,12 +18511,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "CHER",
-    "decimals": 18,
-    "address": "0xa20f77b7ad5a88badc48800c56507b7274c06fdc"
-  },
-  {
-    "chainId": 1,
     "symbol": "PRQBOOST",
     "decimals": 18,
     "address": "0xa211f450ce88deb31d3f12ae3c1ebf6b0e55a5d9"
@@ -19570,12 +19546,6 @@
     "symbol": "UCN",
     "decimals": 18,
     "address": "0xaaf37055188feee4869de63464937e683d61b2a1"
-  },
-  {
-    "chainId": 1,
-    "symbol": "SHINJA",
-    "decimals": 9,
-    "address": "0xab167e816e4d76089119900e941befdfa37d6b32"
   },
   {
     "chainId": 1,
