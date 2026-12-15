@@ -358,5 +358,11 @@
     "address": "0xe273ad7ee11dcfaa87383ad5977ee1504ac07568",
     "symbol": "mCEUR",
     "decimals": 18
+  },
+  {
+    "chainId": 42220,
+    "address": "0x061cc5a2c863e0c1cb404006d559db18a34c762d",
+    "symbol": "axlEUROC",
+    "decimals": 6
   }
 ]
