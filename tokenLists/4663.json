@@ -2779,5 +2779,95 @@
     "address": "0x325ed5a3617b1eaab6ebeefcc2af084beef49ece",
     "symbol": "RAPH",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x5c90450bbb4273d7b2f17cf6917aeb237a569679",
+    "symbol": "CBRS",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x677406e6d47a78dd9416cad79d93f8551282e5f6",
+    "symbol": "CMG",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x9ceed531991d5c04c69a2497056c4b3e984bca4d",
+    "symbol": "DASH",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x501b1b3b79750313ad2c4cccd08586c4c17d7283",
+    "symbol": "DIS",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x999129f011665f03516186bbf1a61476bc531323",
+    "symbol": "DPZ",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x7f0abef0c07280f82c6a08ead09ded6bae2c13fc",
+    "symbol": "EWY",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x59dd09d4900c2e4b5f75b7c0d4e6796fcc234cb1",
+    "symbol": "HPE",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0xd938e7a9dfc827151815f0caa2da82dca01de137",
+    "symbol": "KO",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x8ef20885f94e3d9bc7eb3080279188bd5ed7c08c",
+    "symbol": "LITE",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x2fdaa4604f10f4ae7f66fa48a174bcd25b1ece20",
+    "symbol": "MCD",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x22d8e3b004288da6da60195a17031eba47d537e7",
+    "symbol": "MNST",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x9b9c7ef9f0831dd4af6de6c525a04a792d577cc4",
+    "symbol": "PEP",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0xa45abdc77918f7b9199b022eee400c0bc5712bd2",
+    "symbol": "PYPL",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x176cde2a6ae48dc6af7c3b6fff52b3f15cdda6d2",
+    "symbol": "SBUX",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x0594134df3f171a354d9c85ebd65b7a6148f6d09",
+    "symbol": "VTI",
+    "decimals": 18
   }
 ]

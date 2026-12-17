@@ -6274,5 +6274,17 @@
     "address": "0xa87ee81b2c0bc659307ca2d9ffdc38514dd85263",
     "symbol": "ANTS",
     "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0xdcdd3a0425770fea7f4d90fd8810e08fde6b2ca9",
+    "symbol": "GEN",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0xb2000000000000000000006efb1cc2586965ae78",
+    "symbol": "YSSc",
+    "decimals": 8
   }
 ]
