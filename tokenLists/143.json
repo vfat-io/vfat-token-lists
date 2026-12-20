@@ -87,12 +87,6 @@
     "chainId": 143
   },
   {
-    "address": "0x25ac11cb986ca6910501803af5b4e41cf3ad9999",
-    "symbol": "MonadP",
-    "decimals": 9,
-    "chainId": 143
-  },
-  {
     "address": "0xd32e9ddd968b18e8429f2d1da7efb2cc1f01d42d",
     "symbol": "MOLANDAK",
     "decimals": 18,
