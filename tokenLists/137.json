@@ -2842,12 +2842,6 @@
   },
   {
     "chainId": 137,
-    "symbol": "VERSE",
-    "decimals": 18,
-    "address": "0x48c97cf0a3837106cb58009d308df4dfabe441c7"
-  },
-  {
-    "chainId": 137,
     "symbol": "FOUR",
     "decimals": 18,
     "address": "0x48cbc913de09317df2365e6827df50da083701d5"
@@ -3331,12 +3325,6 @@
     "symbol": "ZUSD",
     "decimals": 18,
     "address": "0x5668f6d40e15188045a1de6295054103c13ffac1"
-  },
-  {
-    "chainId": 137,
-    "symbol": "AWX",
-    "decimals": 18,
-    "address": "0x56a0efefc9f1fbb54fbd25629ac2aa764f1b56f7"
   },
   {
     "chainId": 137,
@@ -5395,12 +5383,6 @@
     "symbol": "QUOKK",
     "decimals": 18,
     "address": "0x9469603f3efbcf17e4a5868d81c701bdbd222555"
-  },
-  {
-    "chainId": 137,
-    "symbol": "SROCKET",
-    "decimals": 18,
-    "address": "0x94788309d420ad9f9f16d79fc13ab74de83f85f7"
   },
   {
     "chainId": 137,
@@ -8956,12 +8938,6 @@
     "symbol": "RUSD",
     "decimals": 18,
     "address": "0xfc40a4f89b410a1b855b5e205064a38fc29f5eb5"
-  },
-  {
-    "chainId": 137,
-    "symbol": "MTBC",
-    "decimals": 18,
-    "address": "0xfc541ec44a41974d76fc0b2f526cae781ffabaed"
   },
   {
     "chainId": 137,

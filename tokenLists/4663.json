@@ -2869,5 +2869,17 @@
     "address": "0x0594134df3f171a354d9c85ebd65b7a6148f6d09",
     "symbol": "VTI",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x62ed300a5916aed339a65e04754392763982a967",
+    "symbol": "MNTD",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x72be1277e198d0c476869253cb4e62807e14533c",
+    "symbol": "RAETO",
+    "decimals": 18
   }
 ]
