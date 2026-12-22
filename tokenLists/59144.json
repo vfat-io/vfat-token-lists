@@ -73,11 +73,6 @@
     "decimals": 18
   },
   {
-    "address": "0x63ba74893621d3d12f13cec1e86517ec3d329837",
-    "symbol": "LUSD",
-    "decimals": 18
-  },
-  {
     "address": "0x265b25e22bcd7f10a5bd6e6410f10537cc7567e8",
     "symbol": "MATIC",
     "decimals": 18

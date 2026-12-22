@@ -565,12 +565,6 @@
   },
   {
     "chainId": 10,
-    "symbol": "SPANK",
-    "decimals": 18,
-    "address": "0xcfd1d50ce23c46d3cf6407487b2f8934e96dc8f9"
-  },
-  {
-    "chainId": 10,
     "symbol": "ZRX",
     "decimals": 18,
     "address": "0xd1917629b3e6a72e6772aab5dbe58eb7fa3c2f33"
@@ -721,12 +715,6 @@
   },
   {
     "chainId": 10,
-    "symbol": "FOX",
-    "decimals": 18,
-    "address": "0xf1a0da3367bc7aa04f8d94ba57b862ff37ced174"
-  },
-  {
-    "chainId": 10,
     "symbol": "alETH",
     "decimals": 18,
     "address": "0x3e29d3a9316dab217754d13b28646b76607c5f04"
@@ -799,12 +787,6 @@
   },
   {
     "chainId": 10,
-    "symbol": "UNIDX",
-    "decimals": 18,
-    "address": "0x5d47baba0d66083c52009271faf3f50dcc01023c"
-  },
-  {
-    "chainId": 10,
     "symbol": "TAROT",
     "decimals": 18,
     "address": "0x375488f097176507e39b9653b88fdc52cde736bf"
@@ -820,12 +802,6 @@
     "symbol": "KWENTA",
     "decimals": 18,
     "address": "0x920cf626a271321c151d027030d5d08af699456b"
-  },
-  {
-    "chainId": 10,
-    "symbol": "OATH",
-    "decimals": 18,
-    "address": "0x39fde572a18448f8139b7788099f0a0740f51205"
   },
   {
     "chainId": 10,
@@ -924,12 +900,6 @@
     "decimals": 18
   },
   {
-    "address": "0x2513486f18eee1498d7b6281f668b955181dd0d9",
-    "symbol": "XOPENX",
-    "chainId": 10,
-    "decimals": 18
-  },
-  {
     "address": "0x3f56e0c36d275367b8c502090edf38289b3dea0d",
     "symbol": "QI",
     "chainId": 10,
@@ -956,12 +926,6 @@
   {
     "address": "0xc3864f98f2a61a7caeb95b039d031b4e2f55e0e9",
     "symbol": "OPENX",
-    "chainId": 10,
-    "decimals": 18
-  },
-  {
-    "address": "0x67ccea5bb16181e7b4109c9c2143c24a1c2205be",
-    "symbol": "FXS",
     "chainId": 10,
     "decimals": 18
   },
@@ -1014,12 +978,6 @@
     "decimals": 18
   },
   {
-    "address": "0x5976d4c3bcfc1c5f90ab1419d7f3ddf109cea35a",
-    "symbol": "GNode",
-    "chainId": 10,
-    "decimals": 18
-  },
-  {
     "address": "0x3a18dcc9745edcd1ef33ecb93b0b6eba5671e7ca",
     "symbol": "KUJI",
     "chainId": 10,
@@ -1064,12 +1022,6 @@
   {
     "address": "0x300d2c875c6fb8ce4bf5480b4d34b7c9ea8a33a4",
     "symbol": "pxETH",
-    "chainId": 10,
-    "decimals": 18
-  },
-  {
-    "address": "0x14778860e937f509e651192a90589de711fb88a9",
-    "symbol": "CYBER",
     "chainId": 10,
     "decimals": 18
   },
@@ -1130,12 +1082,6 @@
   {
     "address": "0x9dabae7274d28a45f0b65bf8ed201a5731492ca0",
     "symbol": "msUSD",
-    "chainId": 10,
-    "decimals": 18
-  },
-  {
-    "address": "0x58b9cb810a68a7f3e1e4f8cb45d1b9b3c79705e8",
-    "symbol": "NEXT",
     "chainId": 10,
     "decimals": 18
   },
@@ -1314,12 +1260,6 @@
     "chainId": 10
   },
   {
-    "address": "0xb532178708814f0c174b29b991d2b355106afbc3",
-    "symbol": "AST",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
     "address": "0x9d36f8f62347538440a212e9162f534f797542df",
     "symbol": "SATS",
     "decimals": 18,
@@ -1368,12 +1308,6 @@
     "chainId": 10
   },
   {
-    "address": "0x0000206329b97db379d5e1bf586bbdb969c63274",
-    "symbol": "USDA",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
     "address": "0x5a7facb970d094b6c7ff1df0ea68d99e6e73cbff",
     "symbol": "weETH",
     "decimals": 18,
@@ -1382,18 +1316,6 @@
   {
     "address": "0x023550adde4fa2f90d63a41d9282bee0294c04cd",
     "symbol": "PSTAKE",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
-    "address": "0x1ec50880101022c11530a069690f5446d1464592",
-    "symbol": "USDy",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
-    "address": "0xb9243c495117343981ec9f8aa2abffee54396fc0",
-    "symbol": "USDpy",
     "decimals": 18,
     "chainId": 10
   },
@@ -1412,12 +1334,6 @@
   {
     "address": "0x25193034153afb4251a8e02a8db0deaef4c876f6",
     "symbol": "ZUN",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
-    "address": "0x7a1263ec3bf0a19e25c553b8a2c312e903262c5e",
-    "symbol": "SAIL",
     "decimals": 18,
     "chainId": 10
   },
@@ -1490,12 +1406,6 @@
   {
     "address": "0xe36c02471e708a9f16da58168da744b059a1c6fe",
     "symbol": "TRUMP",
-    "decimals": 18,
-    "chainId": 10
-  },
-  {
-    "address": "0x82e64f49ed5ec1bc6e43dad4fc8af9bb3a2312ee",
-    "symbol": "aOptDAI",
     "decimals": 18,
     "chainId": 10
   },
@@ -1593,12 +1503,6 @@
     "address": "0xef4461891dfb3ac8572ccf7c794664a8dd927945",
     "symbol": "WCT",
     "decimals": 18,
-    "chainId": 10
-  },
-  {
-    "address": "0x73e0c0d45e048d25fc26fa3159b0aa04bfa4db98",
-    "symbol": "kBTC",
-    "decimals": 8,
     "chainId": 10
   },
   {

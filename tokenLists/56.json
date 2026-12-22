@@ -1015,12 +1015,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "NasaDoge",
-    "decimals": 9,
-    "address": "0x079dd74cc214ac5f892f6a7271ef0722f6d0c2e6"
-  },
-  {
-    "chainId": 56,
     "symbol": "MEGA",
     "decimals": 18,
     "address": "0x079f0f5f3ad15e01a5cd919564a8f52dde03431b"
@@ -1678,12 +1672,6 @@
     "symbol": "NCAT",
     "decimals": 9,
     "address": "0x0cf011a946f23a03ceff92a4632d5f9288c6c70d"
-  },
-  {
-    "chainId": 56,
-    "symbol": "DRUNK",
-    "decimals": 9,
-    "address": "0x0cf1a8f47da44ad29865aa584813fa99d5129598"
   },
   {
     "chainId": 56,
@@ -5041,12 +5029,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "jEUR",
-    "decimals": 18,
-    "address": "0x23b8683ff98f9e4781552dfe6f12aa32814924e8"
-  },
-  {
-    "chainId": 56,
     "symbol": "COVIDTOKEN",
     "decimals": 9,
     "address": "0x23c28e9346c82228fb2b62b20b6fe5d75989f5b2"
@@ -5158,12 +5140,6 @@
     "symbol": "GODE",
     "decimals": 6,
     "address": "0x245d9f531757f83064ad808b4c9b220c703a4934"
-  },
-  {
-    "chainId": 56,
-    "symbol": "PAPR",
-    "decimals": 18,
-    "address": "0x246475df8703be0c2ba2f8d0fb7248d95cc1ba26"
   },
   {
     "chainId": 56,
@@ -16693,12 +16669,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "NXT",
-    "decimals": 18,
-    "address": "0x7601157e00750e2adc28b2cb2a51419bdca53ac9"
-  },
-  {
-    "chainId": 56,
     "symbol": "TALK",
     "decimals": 9,
     "address": "0x7606267a4bfff2c5010c92924348c3e4221955f2"
@@ -19474,12 +19444,6 @@
     "symbol": "ELX",
     "decimals": 18,
     "address": "0x896ffea66a487b183b4af9e75ba5922025994f08"
-  },
-  {
-    "chainId": 56,
-    "symbol": "MND",
-    "decimals": 9,
-    "address": "0x897304d4606b2d5fcaf886aa7aa143e478ec36c5"
   },
   {
     "chainId": 56,
@@ -26107,12 +26071,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "REPO",
-    "decimals": 9,
-    "address": "0xbc5be3e43d4c74960890b672236c7f2a1e78f457"
-  },
-  {
-    "chainId": 56,
     "symbol": "XETA",
     "decimals": 18,
     "address": "0xbc7370641ddcf16a27eea11230af4a9f247b61f9"
@@ -28852,12 +28810,6 @@
     "symbol": "TENFI",
     "decimals": 18,
     "address": "0xd15c444f1199ae72795eba15e8c1db44e47abf62"
-  },
-  {
-    "chainId": 56,
-    "symbol": "COVAL",
-    "decimals": 8,
-    "address": "0xd15cee1deafbad6c0b3fd7489677cc102b141464"
   },
   {
     "chainId": 56,
@@ -32479,12 +32431,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "CybrrrDOGE",
-    "decimals": 9,
-    "address": "0xecc62bd353edd64ed31595dbc4c92801af1e2af0"
-  },
-  {
-    "chainId": 56,
     "symbol": "TORJ",
     "decimals": 3,
     "address": "0xecd2376a8c5ece76323282441a1b935bbcb45ec2"
@@ -35451,12 +35397,6 @@
     "chainId": 56
   },
   {
-    "address": "0xcdc3a010a3473c0c4b2cb03d8489d6ba387b83cd",
-    "symbol": "liveThe",
-    "decimals": 18,
-    "chainId": 56
-  },
-  {
     "address": "0x4b6b3d425f82248996d77ecc3f3df1e500aac1db",
     "symbol": "axlLqdr",
     "decimals": 18,
@@ -35555,12 +35495,6 @@
   {
     "address": "0x04756126f044634c9a0f0e985e60c88a51acc206",
     "symbol": "CSIX",
-    "decimals": 18,
-    "chainId": 56
-  },
-  {
-    "address": "0x8ec1877698acf262fe8ad8a295ad94d6ea258988",
-    "symbol": "DUSD",
     "decimals": 18,
     "chainId": 56
   },
@@ -35771,12 +35705,6 @@
   {
     "address": "0xc6cd41a04768c473360e2394471c59635264a8ba",
     "symbol": "sliveThe",
-    "decimals": 18,
-    "chainId": 56
-  },
-  {
-    "address": "0xadcdbcb0db9edf31509971f64f0a8e0fc53b384d",
-    "symbol": "$AIAGENT",
     "decimals": 18,
     "chainId": 56
   },
@@ -36408,12 +36336,6 @@
     "chainId": 56
   },
   {
-    "address": "0x058240afd2df517fad59baa3a39c6ae28cf37f32",
-    "symbol": "ltCIC",
-    "decimals": 18,
-    "chainId": 56
-  },
-  {
     "address": "0xfe930c2d63aed9b82fc4dbc801920dd2c1a3224f",
     "symbol": "NIGHT",
     "decimals": 18,
@@ -37002,12 +36924,6 @@
     "chainId": 56,
     "address": "0x2f8a339b5889ffac4c5a956787cda593b3c36867",
     "symbol": "CMC20",
-    "decimals": 18
-  },
-  {
-    "chainId": 56,
-    "address": "0x336f374198c872ba760e85af9c6331c3c5a535d3",
-    "symbol": "LIF3",
     "decimals": 18
   },
   {
@@ -38733,12 +38649,6 @@
     "chainId": 56,
     "address": "0x7e7ec10e7b55194714cfbc4daa14eaa4e423b774",
     "symbol": "CAI",
-    "decimals": 18
-  },
-  {
-    "chainId": 56,
-    "address": "0xa226dfdd0e2168676ba13889e93c07ce3a0b4e37",
-    "symbol": "RWS",
     "decimals": 18
   },
   {

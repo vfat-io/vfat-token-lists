@@ -42,12 +42,6 @@
     "decimals": 18
   },
   {
-    "address": "0x22a2488fe295047ba13bd8cccdbc8361dbd8cf7c",
-    "symbol": "SONNE",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
     "address": "0x236aa50979d5f3de3bd1eeb40e81137f22ab794b",
     "symbol": "tBTC",
     "chainId": 8453,
@@ -186,12 +180,6 @@
     "decimals": 18
   },
   {
-    "address": "0x9cbd543f1b1166b2df36b68eb6bb1dce24e6abdf",
-    "symbol": "BASED",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
     "address": "0x9cc2fc2f75768b0307925c7935396ec9d94bba44",
     "symbol": "MTA",
     "chainId": 8453,
@@ -266,12 +254,6 @@
   {
     "address": "0xafb2820316e7bc5ef78d295ab9b8bb2257534576",
     "symbol": "R",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
-    "address": "0xf34e0cff046e154cafcae502c7541b9e5fd8c249",
-    "symbol": "THALES",
     "chainId": 8453,
     "decimals": 18
   },
@@ -384,12 +366,6 @@
     "decimals": 18
   },
   {
-    "address": "0x5a76a56ad937335168b30df3aa1327277421c6ae",
-    "symbol": "VELA",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
     "address": "0x1a35ee4640b0a3b87705b0a4b45d227ba60ca2ad",
     "symbol": "axlBTC",
     "chainId": 8453,
@@ -476,12 +452,6 @@
   {
     "address": "0x981d41c115a2d48cb1215d13bda8f989d407c9c5",
     "symbol": "XEN",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
-    "address": "0xd1db4851bcf5b41442caa32025ce0afe6b8eabc2",
-    "symbol": "ZOOMER",
     "chainId": 8453,
     "decimals": 18
   },
@@ -870,12 +840,6 @@
     "decimals": 18
   },
   {
-    "address": "0x750cf88d9e0c2bcedeec31d5faad6ed6e3f1abc6",
-    "symbol": "XCAD",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
     "address": "0x3b6564b5da73a41d3a66e6558a98fd0e9e1e77ad",
     "symbol": "UTS",
     "chainId": 8453,
@@ -918,12 +882,6 @@
     "decimals": 18
   },
   {
-    "address": "0x416bd43bc76d496ff49923c20ecaf86b52ab078d",
-    "symbol": "HBR",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
     "address": "0x59525b9b23adc475ef91d98dae06b568ba574ce5",
     "symbol": "FMP",
     "chainId": 8453,
@@ -938,12 +896,6 @@
   {
     "address": "0x96419929d7949d6a801a6909c145c8eef6a40431",
     "symbol": "SPEC",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
-    "address": "0x38815a4455921667d673b4cb3d48f0383ee93400",
-    "symbol": "pSTAKE",
     "chainId": 8453,
     "decimals": 18
   },
@@ -1016,12 +968,6 @@
   {
     "address": "0xe2dca969624795985f2f083bcd0b674337ba130a",
     "symbol": "SKR",
-    "chainId": 8453,
-    "decimals": 18
-  },
-  {
-    "address": "0xefb97aaf77993922ac4be4da8fbc9a2425322677",
-    "symbol": "USD3",
     "chainId": 8453,
     "decimals": 18
   },
@@ -1116,12 +1062,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x2c8d2fc58b80acb3b307c165af8f3ee296e6a271",
-    "symbol": "pHAM",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0xbb22ff867f8ca3d5f2251b4084f6ec86d4666e14",
     "symbol": "CTX",
     "decimals": 18,
@@ -1212,21 +1152,9 @@
     "chainId": 8453
   },
   {
-    "address": "0xc227717ef4ae4d982e14789eb33ba942243c3fee",
-    "symbol": "MOZ",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2",
     "symbol": "USDT",
     "decimals": 6,
-    "chainId": 8453
-  },
-  {
-    "address": "0x0645bc5cdff2376089323ac20df4119e48e4bcc4",
-    "symbol": "JOJO",
-    "decimals": 18,
     "chainId": 8453
   },
   {
@@ -1261,18 +1189,6 @@
     "tags": [
       "stablecoin"
     ]
-  },
-  {
-    "address": "0xd722e55c1d9d9fa0021a5215cbb904b92b3dc5d4",
-    "symbol": "RDNT",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0xeff2a458e464b07088bdb441c21a42ab4b61e07e",
-    "symbol": "PDT",
-    "decimals": 18,
-    "chainId": 8453
   },
   {
     "address": "0xc43f3ae305a92043bd9b62ebd2fe14f7547ee485",
@@ -1482,12 +1398,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x12c26138b666360ab2b7a1b149df9cf6642cdfbf",
-    "symbol": "ICL",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0x3b86ad95859b6ab773f55f8d94b4b9d443ee931f",
     "symbol": "SolvBTC",
     "decimals": 18,
@@ -1502,12 +1412,6 @@
   {
     "address": "0x71a67215a2025f501f386a49858a9ced2fc0249d",
     "symbol": "uSEI",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x2081ab0d9ec9e4303234ab26d86b20b3367946ee",
-    "symbol": "EIGEN",
     "decimals": 18,
     "chainId": 8453
   },
@@ -1842,12 +1746,6 @@
     "address": "0x35e5db674d8e93a03d814fa0ada70731efe8a4b9",
     "symbol": "USR",
     "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x657e8c867d8b37dcc18fa4caead9c45eb088c642",
-    "symbol": "eBTC",
-    "decimals": 8,
     "chainId": 8453
   },
   {
@@ -2211,12 +2109,6 @@
     "chainId": 8453
   },
   {
-    "address": "0xd71552d9e08e5351adb52163b3bbbc4d7de53ce1",
-    "symbol": "AITECH",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0x3ec2156d4c0a9cbdab4a016633b7bcf6a8d68ea2",
     "symbol": "DRB",
     "decimals": 18,
@@ -2291,12 +2183,6 @@
   {
     "address": "0x54b659832f59c24cec0e4a2cd193377f1bcefc3c",
     "symbol": "AK1111",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x90678c02823b21772fa7e91b27ee70490257567b",
-    "symbol": "ALTITUDE",
     "decimals": 18,
     "chainId": 8453
   },
@@ -2393,18 +2279,6 @@
   {
     "address": "0xc79e06860aa9564f95e08fb7e5b61458d0c63898",
     "symbol": "uHBAR",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x091a5abe6616e26268e5eecff256c2212fce2707",
-    "symbol": "BondETH",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x091a5a1e3aa8b96ab0fb0bc217f5e60ec4c611a0",
-    "symbol": "LevETH",
     "decimals": 18,
     "chainId": 8453
   },
@@ -2570,12 +2444,6 @@
   {
     "address": "0x7f05a7a9af2f5a07d1e64877c8dc37a64a22508e",
     "symbol": "AJNA",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x17906b1cd88aa8efaefc5e82891b52a22219bd45",
-    "symbol": "SUPR",
     "decimals": 18,
     "chainId": 8453
   },
@@ -2814,12 +2682,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x4ed9c2cb1c0331afd73fef1be5dea4866d8ea5f9",
-    "symbol": "HYB",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0x55ff51da774b8ce0ed1abaed1cb76236bc6b2f16",
     "symbol": "ADM",
     "decimals": 18,
@@ -2916,12 +2778,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x0fd122a924c4528a78a8141bddd38a0e5ba35fa5",
-    "symbol": "CREATOR",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0xe290816384416fb1db9225e176b716346db9f9fe",
     "symbol": "9MM",
     "decimals": 18,
@@ -2982,12 +2838,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x0ceac003b0d2479bebec9f4b2ebad0a803759bbf",
-    "symbol": "WFRAX",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0xc729777d0470f30612b1564fd96e8dd26f5814e3",
     "symbol": "SAPIEN",
     "decimals": 18,
@@ -3026,12 +2876,6 @@
   {
     "address": "0xe5020a6d073a794b6e7f05678707de47986fb0b6",
     "symbol": "frxUSD",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0x20fbd133897ef802e0235db77bb19a071e257d41",
-    "symbol": "uPUMP",
     "decimals": 18,
     "chainId": 8453
   },
@@ -3312,12 +3156,6 @@
     "chainId": 8453
   },
   {
-    "address": "0x4c87da04887a1f9f21f777e3a8dd55c3c9f84701",
-    "symbol": "COMMON",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
     "address": "0xd85c31854c2b0fb40aaa9e2fc4da23c21f829d46",
     "symbol": "PING",
     "decimals": 18,
@@ -3509,12 +3347,6 @@
   {
     "address": "0x192e0c7cc9b263d93fa6d472de47bbefe1fb12ba",
     "symbol": "sfrxETH",
-    "decimals": 18,
-    "chainId": 8453
-  },
-  {
-    "address": "0xac485391eb2d7d88253a7f1ef18c37f4242d1a24",
-    "symbol": "LSK",
     "decimals": 18,
     "chainId": 8453
   },
@@ -4276,12 +4108,6 @@
   },
   {
     "chainId": 8453,
-    "address": "0x6e0090dbecf3b4f0f9429637756cadd8fc468c54",
-    "symbol": "MILK",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
     "address": "0x2228363213e6e16e8ccc556aa270a05f1f1a4e02",
     "symbol": "MOCHITOSHI",
     "decimals": 18
@@ -4414,12 +4240,6 @@
   },
   {
     "chainId": 8453,
-    "address": "0x8281833536a41337e2c9450a0277416049514088",
-    "symbol": "BASEAI",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
     "address": "0x16edb4dfc1d3368d051370699edfb280e9a1b474",
     "symbol": "40ACRES-HYDREX-USDC",
     "decimals": 12
@@ -4491,12 +4311,6 @@
     "chainId": 8453,
     "address": "0x0dc4f92879b7670e5f4e4e6e3c801d229129d90d",
     "symbol": "wARS",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
-    "address": "0x0e7d4bdfe24aa679f9903f10414a25f56cbebb07",
-    "symbol": "Claude",
     "decimals": 18
   },
   {
@@ -4983,12 +4797,6 @@
     "chainId": 8453,
     "address": "0x937a1cfaf0a3d9f5dc4d0927f72ee5e3e5f82a00",
     "symbol": "Cocoro",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
-    "address": "0x441fcb23dfe8289cf572126fedcf450974adc891",
-    "symbol": "RBTC",
     "decimals": 18
   },
   {
@@ -5890,12 +5698,6 @@
     "address": "0xb616f8b391d1adc118fd7e4063526d5530d49b10",
     "symbol": "tCOIN",
     "decimals": 18
-  },
-  {
-    "chainId": 8453,
-    "address": "0x3073f7aaa4db83f95e9fff17424f71d4751a3073",
-    "symbol": "MOVE",
-    "decimals": 8
   },
   {
     "chainId": 8453,
