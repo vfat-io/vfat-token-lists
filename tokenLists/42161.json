@@ -37,12 +37,6 @@
   },
   {
     "chainId": 42161,
-    "symbol": "BOND",
-    "decimals": 18,
-    "address": "0x0d81e50bc677fa67341c44d7eaa9228dee64a4e1"
-  },
-  {
-    "chainId": 42161,
     "symbol": "ALCH",
     "decimals": 18,
     "address": "0x0e15258734300290a651fdbae8deb039a8e7a2fa"
@@ -118,12 +112,6 @@
     "symbol": "jrDPX",
     "decimals": 18,
     "address": "0x1f6fa7a58701b3773b08a1a16d06b656b0eccb23"
-  },
-  {
-    "chainId": 42161,
-    "symbol": "SUM",
-    "decimals": 18,
-    "address": "0x20f9628a485ebcc566622314f6e07e7ee61ff332"
   },
   {
     "chainId": 42161,
@@ -331,21 +319,9 @@
   },
   {
     "chainId": 42161,
-    "symbol": "OHM",
-    "decimals": 9,
-    "address": "0x6e6a3d8f1affac703b1aef1f43b8d2321be40043"
-  },
-  {
-    "chainId": 42161,
     "symbol": "BAC",
     "decimals": 18,
     "address": "0x6f67043201c903bbcbc129750cb3b328dd56a0a5"
-  },
-  {
-    "chainId": 42161,
-    "symbol": "COTI",
-    "decimals": 18,
-    "address": "0x6fe14d3cc2f7bddffba5cdb3bbe7467dd81ea101"
   },
   {
     "chainId": 42161,
@@ -466,12 +442,6 @@
     "symbol": "MATH",
     "decimals": 18,
     "address": "0x99f40b01ba9c469193b360f72740e416b17ac332"
-  },
-  {
-    "chainId": 42161,
-    "symbol": "IBBTC",
-    "decimals": 18,
-    "address": "0x9ab3fd50fcae73a1aeda959468fd0d662c881b42"
   },
   {
     "chainId": 42161,
@@ -981,11 +951,6 @@
     "decimals": 18
   },
   {
-    "address": "0xfb9e5d956d889d91a82737b9bfcdac1dce3e1449",
-    "symbol": "LQTY",
-    "decimals": 18
-  },
-  {
     "address": "0xa1150db5105987cec5fd092273d1e3cbb22b378b",
     "symbol": "OATHv1",
     "decimals": 18
@@ -1063,11 +1028,6 @@
   {
     "address": "0x2c7941a0fe9c52223b229747322af16160161c98",
     "symbol": "JARVIS",
-    "decimals": 18
-  },
-  {
-    "address": "0x8b5e4c9a188b1a187f2d1e80b1c2fb17fa2922e1",
-    "symbol": "GOLD",
     "decimals": 18
   },
   {
@@ -1212,11 +1172,6 @@
     "address": "0x13ad51ed4f1b7e9dc168d8a00cb3f4ddd85efa60",
     "decimals": 18,
     "symbol": "LDO"
-  },
-  {
-    "address": "0x4945970efeec98d393b4b979b9be265a3ae28a8b",
-    "decimals": 18,
-    "symbol": "GMD"
   },
   {
     "address": "0x4186bfc76e2e237523cbc30fd220fe055156b41f",
@@ -2100,20 +2055,8 @@
   },
   {
     "chainId": 42161,
-    "address": "0x35f1c5cb7fb977e669fd244c567da99d8a3a6850",
-    "symbol": "USD0",
-    "decimals": 18
-  },
-  {
-    "chainId": 42161,
     "address": "0x35ca1e5a9b1c09fa542fa18d1ba4d61c8edff852",
     "symbol": "SCHRODI",
-    "decimals": 18
-  },
-  {
-    "chainId": 42161,
-    "address": "0x97e66d3c4d5bcd7c64e3e55af28544c9addf9281",
-    "symbol": "CAPX",
     "decimals": 18
   },
   {
@@ -2270,12 +2213,6 @@
     "chainId": 42161,
     "address": "0x4f604735c1cf31399c6e711d5962b2b3e0225ad3",
     "symbol": "USDGLO",
-    "decimals": 18
-  },
-  {
-    "chainId": 42161,
-    "address": "0x24404dc041d74cd03cfe28855f555559390c931b",
-    "symbol": "MOON",
     "decimals": 18
   },
   {

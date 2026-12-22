@@ -180,12 +180,6 @@
     "chainId": 999
   },
   {
-    "address": "0x6e0f6a71a74fad5d0ed5a34b468203a4a4437b71",
-    "symbol": "EVM",
-    "decimals": 9,
-    "chainId": 999
-  },
-  {
     "address": "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
     "symbol": "USD₮0",
     "decimals": 6,
@@ -558,12 +552,6 @@
     "chainId": 999,
     "address": "0xbef0142a0955a7d5dcce5c2a13fb84e332669d2d",
     "symbol": "sHYPE",
-    "decimals": 18
-  },
-  {
-    "chainId": 999,
-    "address": "0xd6eb81136884713e843936843e286fd2a85a205a",
-    "symbol": "PENDLE",
     "decimals": 18
   },
   {

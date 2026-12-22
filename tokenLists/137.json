@@ -1804,12 +1804,6 @@
   },
   {
     "chainId": 137,
-    "symbol": "RVF",
-    "decimals": 18,
-    "address": "0x2ce13e4199443fdfff531abb30c9b6594446bbc7"
-  },
-  {
-    "chainId": 137,
     "symbol": "RAYS",
     "decimals": 18,
     "address": "0x2d027e55b85429e9f205930a8aff6d8e6c8c3021"
