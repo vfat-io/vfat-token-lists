@@ -2212,12 +2212,6 @@
   },
   {
     "chainId": 137,
-    "symbol": "MRTK",
-    "decimals": 18,
-    "address": "0x38332d8671961ae13d0bde040d536eb336495eea"
-  },
-  {
-    "chainId": 137,
     "symbol": "MRST",
     "decimals": 18,
     "address": "0x383b2a85cefe5c1b97c6de043abad5ed59ee4307"

@@ -9871,12 +9871,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "CTT",
-    "decimals": 18,
-    "address": "0x464863745ed3af8b9f8871f1082211c55f8f884d"
-  },
-  {
-    "chainId": 56,
     "symbol": "MEONG",
     "decimals": 9,
     "address": "0x464acc420607d818f271875552868ddf8095cafe"
