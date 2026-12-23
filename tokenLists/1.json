@@ -32857,5 +32857,29 @@
     "address": "0x0a6e7ba5042b38349e437ec6db6214aec7b35676",
     "symbol": "SWELL",
     "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xbf5495efe5db9ce00f80364c8b423567e58d2110",
+    "symbol": "ezETH",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x0b2b2b2076d95dda7817e785989fe353fe955ef9",
+    "symbol": "sUSDai",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xfa2b947eec368f42195f24f36d2af29f7c24cec2",
+    "symbol": "USDf",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xe6bfd33f52d82ccb5b37e16d3dd81f9ffdabb195",
+    "symbol": "SXT",
+    "decimals": 18
   }
 ]
