@@ -32851,5 +32851,11 @@
     "address": "0xa1313eb9f3a445606d9583bcac3ebeb56a858279",
     "symbol": "TAC",
     "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x0a6e7ba5042b38349e437ec6db6214aec7b35676",
+    "symbol": "SWELL",
+    "decimals": 18
   }
 ]
