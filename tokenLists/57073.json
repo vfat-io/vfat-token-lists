@@ -281,5 +281,11 @@
     "address": "0x7d87fd6a379714194a797c0bbb8b40c30d250856",
     "symbol": "wNFLXx",
     "decimals": 18
+  },
+  {
+    "chainId": 57073,
+    "address": "0xfe858a0dd13db45cc11e89902b44e139865e2012",
+    "symbol": "QUOTRON",
+    "decimals": 18
   }
 ]
