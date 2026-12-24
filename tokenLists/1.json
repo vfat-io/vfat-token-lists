@@ -32881,5 +32881,11 @@
     "address": "0xe6bfd33f52d82ccb5b37e16d3dd81f9ffdabb195",
     "symbol": "SXT",
     "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409",
+    "symbol": "FDUSD",
+    "decimals": 18
   }
 ]
