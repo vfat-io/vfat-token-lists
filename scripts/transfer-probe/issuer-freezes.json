@@ -1,0 +1,16 @@
+{
+  "_comment": "Tokens whose identified issuer can freeze individual accounts for legal or compliance reasons. For these tokens only, the transfer-safety check excuses a transfer that reverts because the token itself reports the sending account as frozen. Every entry is a reviewed decision; see 'Issuer freezes' in README.md for the criteria. frozenGetter is the token's public view that returns whether an account is frozen, and must be listed in transfer-probe/issuer-freezes.mjs.",
+  "1": [
+    {
+      "address": "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409",
+      "symbol": "FDUSD",
+      "issuer": "First Digital Labs",
+      "frozenGetter": "frozen(address)",
+      "evidence": [
+        "https://etherscan.io/address/0x7378124a4977a16ecd0fba4631ad0feb7a1926b9#code",
+        "https://etherscan.io/tx/0xc3e0477b85a08abf072ad21af755046d88f33714125fd22786c9806f99fbc6ca",
+        "https://www.firstdigitallabs.com/legal/fd121-account-user-agreement"
+      ]
+    }
+  ]
+}
