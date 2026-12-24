@@ -46,7 +46,8 @@ Consumers should treat presence in the list as opaque: any token here is exclude
 
 Every token added to `tokenLists/` must transfer normally. Tokens with transfer caps,
 blacklists, sell blocks or transfer fees make every deposit, exit and swap through their
-pools fail, so they must not be listed.
+pools fail, so they must not be listed. The one exception is a reviewed token whose issuer can
+freeze individual accounts; see [Issuer freezes](#issuer-freezes).
 
 The `Token transfer safety` workflow runs on pull requests and on pushes to `master`. For each
 added token it takes up to 60 recent participants from Transfer logs and probes every one with a
@@ -91,6 +92,31 @@ against the chain's official Pool(s) at the same block as the simulation. A bala
 attributed to rounding only if every measured delta matches the scaled-balance calculation on both
 legs. Aave's two borrower collateral errors are reported for the affected holders. Passing still
 requires a successful round trip and no other transfer failure among the sampled holders.
+
+### Issuer freezes
+
+Issuers of regulated tokens, such as USDC, USDT, PYUSD and FDUSD, can freeze single accounts, for
+example after a theft or under sanctions. One frozen holder in the sample must not keep such a
+token off the list, so `scripts/transfer-probe/issuer-freezes.json` names the tokens for which
+this is accepted. For those tokens only, a reverted transfer is excused when, at the same block:
+
+- the token's own view (`frozenGetter`) reports the sending account as frozen; and
+- that account is a wallet. A frozen contract may be a pool, so it still fails the check.
+
+Passing still requires another sampled holder to complete the round trip and no other transfer
+failure. Transfer fees, caps and sell blocks are never excused, and neither is a pair.
+
+Add an entry only when all of these hold, and link the evidence in it:
+
+- the issuer is an identified organization whose terms cover freezing accounts;
+- the verified contract source shows that a freeze names one account at a time, that only the
+  issuer can apply it, and that `frozenGetter` reads the same state the transfer checks;
+- past freezes, if any, hit individual accounts for a stated legal or security reason, not
+  ordinary holders or pools.
+
+An anonymous or unexplained blacklist does not qualify, whatever its getter returns. An entry
+accepts that the issuer could also freeze a pool or a user's Sickle, and on some tokens take the
+frozen balance.
 
 Run it locally before adding a token:
 

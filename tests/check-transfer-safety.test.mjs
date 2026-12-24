@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
+import solc from 'solc';
 import {
   DEFAULTS,
   RpcError,
@@ -23,6 +24,7 @@ import {
   supportsStateOverride,
 } from '../scripts/check-transfer-safety.mjs';
 import { AAVE_V3_POOLS } from '../scripts/transfer-probe/aave.mjs';
+import { FROZEN_GETTERS, loadIssuerFreezes, parseIssuerFreezes } from '../scripts/transfer-probe/issuer-freezes.mjs';
 import { PAIR_CODE_ADDRESS, PROBE_RECIPIENT, SELECTORS, TRANSFER_TOPIC } from '../scripts/transfer-probe/probe-contract.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -1132,4 +1134,136 @@ test('main rejects unknown options and invalid CLI parameter values with exit co
   } finally {
     console.error = originalError;
   }
+});
+
+// ---------- issuer freezes ----------
+
+const FREEZE_ENTRY = { address: TOKEN, symbol: 'ISS', issuer: 'Issuer Ltd', frozenGetter: 'frozen(address)', evidence: ['https://example.com'] };
+const FREEZES = parseIssuerFreezes({ 1: [FREEZE_ENTRY] });
+const FROZEN_CALL = FROZEN_GETTERS['frozen(address)'];
+
+// POOL's transfers revert because the issuer froze it; USER transfers normally. `frozen` answers
+// the token's getter and `code` is the code at every address.
+function freezeRpc({ frozen = (holder) => word(holder === POOL ? 1 : 0), code = '0x', ...options } = {}) {
+  const base = fakeRpc({
+    balances: { [POOL]: 1000n, [USER]: 10n },
+    roundTrip: (holder, amount) => holder === POOL ? revert('0x') : [amount, amount],
+    ...options,
+  });
+  const rpc = async (method, params) => {
+    if (method === 'eth_getCode') {
+      return code;
+    }
+    if (method === 'eth_call' && params[0].data.startsWith(FROZEN_CALL)) {
+      assert.equal(params[0].to, TOKEN);
+      assert.equal(params[1], '0x1000', 'the freeze is read at the probed block');
+      return `0x${frozen(`0x${params[0].data.slice(-40)}`)}`;
+    }
+    return base(method, params);
+  };
+  return rpc;
+}
+
+const checkFreeze = (options, { chainId = 1, freezes = FREEZES, sources } = {}) =>
+  checkToken(freezeRpc(options), { chainId, address: TOKEN }, DEFAULTS, sources, freezes);
+
+test('a wallet the issuer has frozen does not fail a reviewed token', async () => {
+  for (const code of ['0x', `0xef0100${'ab'.repeat(20)}`]) {
+    const result = await checkFreeze({ code });
+    assert.equal(result.status, 'safe');
+    assert.deepEqual(result.probes.map(({ holder, status }) => [holder, status]), [[POOL, 'issuer-frozen'], [USER, 'safe']]);
+    assert.match(result.reason, /1 of 2 sampled holders are wallets frozen by the issuer/);
+  }
+});
+
+test('a reverted transfer is excused only for a reviewed token, by its own getter, at a wallet', async () => {
+  const cases = {
+    'token not reviewed': [{}, { freezes: new Map() }],
+    'same address on another chain': [{}, { chainId: 56 }],
+    'holder not frozen': [{ frozen: () => word(0) }],
+    'getter reverts': [{ frozen: () => revert('0x') }],
+    'getter returns nothing': [{ frozen: () => '' }],
+    'getter does not return a boolean': [{ frozen: () => word(2) }],
+    'frozen contract': [{ code: '0x6000' }],
+  };
+  for (const [name, [options, setup]] of Object.entries(cases)) {
+    const result = await checkFreeze(options, setup);
+    assert.equal(result.status, 'restricted', name);
+    assert.match(result.reason, /transfer reverted/, name);
+  }
+});
+
+test('a reviewed token still fails for a fee, another revert or no working holder', async () => {
+  const fee = await checkFreeze({ roundTrip: (holder, amount) => holder === POOL ? revert('0x') : [(amount * 9n) / 10n, amount] });
+  assert.equal(fee.status, 'restricted');
+  assert.match(fee.reason, /fee-on-transfer/);
+
+  const frozenFee = await checkFreeze({ roundTrip: (holder, amount) => [holder === POOL ? amount / 2n : amount, amount] });
+  assert.equal(frozenFee.status, 'restricted', 'being frozen does not excuse a short delivery');
+
+  const cap = await checkFreeze({ roundTrip: () => revert('0x1b97a875') });
+  assert.equal(cap.status, 'restricted');
+  assert.match(cap.reason, /0x1b97a875/);
+
+  const allFrozen = await checkFreeze({ frozen: () => word(1), roundTrip: () => revert('0x') });
+  assert.equal(allFrozen.status, 'restricted');
+  assert.match(allFrozen.reason, /no successful round trip/);
+});
+
+test('a frozen pair is never excused', async () => {
+  const result = await checkFreeze({
+    pairs: { [PAIR_LOOKUP]: BigInt(PAIR) },
+    balances: { [PAIR]: 1_000_000_000n, [USER]: 10n },
+    frozen: (holder) => word(holder === PAIR ? 1 : 0),
+    roundTrip: (holder, amount) => holder === PAIR ? revert('0x') : [amount, amount],
+    oneWay: () => revert('0x'),
+  }, { sources: SOURCES });
+  assert.equal(result.status, 'inconclusive');
+  assert.equal(result.code, 'pair-unresolved');
+});
+
+test('a failed freeze lookup leaves the token unverified', async () => {
+  const result = await checkFreeze({
+    frozen: () => {
+      throw new RpcError('eth_call: HTTP 502', { transport: true });
+    },
+  });
+  assert.equal(result.status, 'inconclusive');
+  assert.equal(result.code, 'incomplete');
+});
+
+test('main applies the freeze list and reports the frozen wallets', async () => {
+  const run = (issuerFreezes) => captureLog(() =>
+    main(['--chain-id', '1', '--address', TOKEN], {
+      env: { RPC_URL_1: 'http://fake' }, makeRpc: () => freezeRpc(), pairSources: {}, issuerFreezes,
+    }),
+  );
+  const reviewed = await run(FREEZES);
+  assert.equal(reviewed.code, 0);
+  assert.match(reviewed.output, /-> issuer-frozen: Issuer Ltd has frozen this wallet/);
+  assert.match(reviewed.output, /transfers work \(.*1 of 2 sampled holders are wallets frozen/);
+  assert.equal((await run(new Map())).code, 1);
+});
+
+test('the shipped freeze list is valid and malformed entries are rejected', async () => {
+  assert.ok((await loadIssuerFreezes()).size > 0);
+  for (const change of [
+    { address: TOKEN.toUpperCase() }, { frozenGetter: 'locked(address)' }, { frozenGetter: 'toString' },
+    { issuer: '' }, { symbol: undefined }, { evidence: [] }, { evidence: ['http://example.com'] },
+  ]) {
+    assert.throws(() => parseIssuerFreezes({ 1: [{ ...FREEZE_ENTRY, ...change }] }), /issuer-freezes\.json/, JSON.stringify(change));
+  }
+  assert.throws(() => parseIssuerFreezes({ 1: [FREEZE_ENTRY, FREEZE_ENTRY] }), /listed twice/);
+  assert.throws(() => parseIssuerFreezes({ ethereum: [FREEZE_ENTRY] }), /numeric chain id/);
+});
+
+test('freeze getter selectors match their signatures', () => {
+  const source = `interface I { ${Object.keys(FROZEN_GETTERS).map((getter) => `function ${getter} external;`).join(' ')} }`;
+  const output = JSON.parse(solc.compile(JSON.stringify({
+    language: 'Solidity',
+    sources: { 'I.sol': { content: source } },
+    settings: { outputSelection: { '*': { '*': ['evm.methodIdentifiers'] } } },
+  })));
+  const selectors = output.contracts['I.sol'].I.evm.methodIdentifiers;
+  assert.deepEqual(Object.fromEntries(Object.entries(selectors).map(([getter, selector]) => [getter, `0x${selector}`])), { ...FROZEN_GETTERS });
 });

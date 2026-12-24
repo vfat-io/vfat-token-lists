@@ -1,7 +1,8 @@
 // Simulates a real transfer of every token a change adds to tokenLists/, and fails when the
 // token reverts, delivers less than was sent or debits more than requested. Tokens like that
 // (daily transfer caps, blacklists, fee-on-transfer, sell blocks) break every deposit, exit
-// and swap through their pools, so they must not be listed.
+// and swap through their pools, so they must not be listed. The one exception is an issuer that
+// can freeze individual accounts, for tokens reviewed in transfer-probe/issuer-freezes.json.
 //
 // The check finds real holders from recent Transfer logs and, with an eth_call code state
 // override, runs TransferProbe at each holder's address: move 50% of the holder's balance to a
@@ -25,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { AAVE_COLLATERAL_ERRORS, aaveV3Reserve, hasAaveV3Pools, matchesAaveRounding } from './transfer-probe/aave.mjs';
+import { isFrozenWallet, loadIssuerFreezes } from './transfer-probe/issuer-freezes.mjs';
 import {
   FORWARD_SLOT,
   OVERRIDE_SUPPORT_PROBE_ADDRESS,
@@ -448,6 +450,15 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
           amount,
         };
       }
+      if (options.issuerFreeze) {
+        try {
+          if (await isFrozenWallet(rpc, token, options.issuerFreeze, holder, block)) {
+            return { status: 'issuer-frozen', reason: `${options.issuerFreeze.issuer} has frozen this wallet${data}`, holder, amount };
+          }
+        } catch (freezeError) {
+          return { status: 'inconclusive', code: 'rpc-error', reason: freezeError?.message ?? String(freezeError), holder, amount };
+        }
+      }
       return { status: 'restricted', reason: `transfer reverted${data}`, holder, amount };
     }
     return { status: 'inconclusive', code: 'rpc-error', reason: error?.message ?? String(error), holder, amount };
@@ -458,8 +469,9 @@ export async function probeHolder(rpc, token, holder, balance, block, options = 
 // the configured factories report. A smaller pool must not be displaced by larger fee-exempt
 // wallets. One restricted result fails the token. With options.pairsOnly the log scan is
 // skipped and only the pairs are probed, which keeps a full-list audit fast.
-export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
+export async function checkToken(rpc, token, options = DEFAULTS, pairSources, issuerFreezes) {
   const address = token.address.toLowerCase();
+  const issuerFreeze = issuerFreezes?.get(tokenKey(token.chainId, address));
   try {
     const latest = BigInt(await rpc('eth_blockNumber', []));
     const block = `0x${latest.toString(16)}`;
@@ -514,7 +526,7 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
       : undefined;
     const probes = [];
     for (const { holder, balance, pool } of balances) {
-      let probeOptions = options;
+      let probeOptions = { ...options, issuerFreeze };
       if (pool) {
         const amount = pairProbeAmount(balance, options.poolProbeBps ?? DEFAULTS.poolProbeBps);
         const minimum = minMeasurableAmount(options.toleranceBps);
@@ -584,8 +596,13 @@ export async function checkToken(rpc, token, options = DEFAULTS, pairSources) {
         probes,
       };
     }
+    const frozen = probes.filter((probe) => probe.status === 'issuer-frozen').length;
     if (probes.some((probe) => probe.status === 'safe')) {
-      return { status: 'safe', reason: 'a sampled holder completed both transfer legs', probes };
+      const except = frozen > 0 ? `; ${frozen} of ${probes.length} sampled holders are wallets frozen by the issuer` : '';
+      return { status: 'safe', reason: `a sampled holder completed both transfer legs${except}`, probes };
+    }
+    if (frozen > 0) {
+      return { status: 'restricted', reason: 'no successful round trip: the issuer has frozen the sampled holders', probes };
     }
     if (probes.some((probe) => probe.status === 'collateral-limited')) {
       return { status: 'restricted', reason: 'no successful round trip after Aave holder collateral checks', probes };
@@ -747,7 +764,7 @@ async function mapConcurrent(items, limit, fn) {
 
 export async function main(
   argv = process.argv.slice(2),
-  { env = process.env, rootDir, makeRpc = createRpc, pairSources: injectedPairSources } = {},
+  { env = process.env, rootDir, makeRpc = createRpc, pairSources: injectedPairSources, issuerFreezes: injectedIssuerFreezes } = {},
 ) {
   let args;
   try {
@@ -810,6 +827,7 @@ export async function main(
 
   const options = { ...DEFAULTS, pairsOnly: Boolean(args['pairs-only']) };
   const pairSources = injectedPairSources ?? await loadPairSources();
+  const issuerFreezes = injectedIssuerFreezes ?? await loadIssuerFreezes();
   const urls = rpcUrlsFromEnv(env);
   const rpcs = new Map();
   const chainRpc = (targetChainId) => {
@@ -855,7 +873,7 @@ export async function main(
     }
     const result = overrideFailure
       ? { status: 'inconclusive', code: 'incomplete', reason: overrideFailure, probes: [] }
-      : await checkToken(rpc, token, options, pairSources[String(token.chainId)]);
+      : await checkToken(rpc, token, options, pairSources[String(token.chainId)], issuerFreezes);
     report.push({ ...token, ...jsonSafe(result) });
     if (!audit) {
       for (const probe of result.probes) {
@@ -875,7 +893,7 @@ export async function main(
         console.log(`::warning::Transfer safety inconclusive for ${label}: ${result.reason}`);
       }
     } else if (!audit) {
-      console.log(`${label}: transfers work`);
+      console.log(`${label}: transfers work (${result.reason})`);
     }
   }
 
