@@ -478,12 +478,6 @@
   },
   {
     "chainId": 999,
-    "address": "0x4de03ca1f02591b717495cfa19913ad56a2f5858",
-    "symbol": "hwHYPE",
-    "decimals": 18
-  },
-  {
-    "chainId": 999,
     "address": "0x0148b638da5de885a3e2d89c5e3bf0c6d0000000",
     "symbol": "BALD",
     "decimals": 18
