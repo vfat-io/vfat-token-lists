@@ -24685,12 +24685,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "OIL",
-    "decimals": 18,
-    "address": "0xb1b17dff66d75b29d34f0bf8622c406d8219b507"
-  },
-  {
-    "chainId": 56,
     "symbol": "LOF",
     "decimals": 18,
     "address": "0xb1bcdac12eac178f4e1f221562a805c561599d48"
