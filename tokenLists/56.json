@@ -17359,12 +17359,6 @@
   },
   {
     "chainId": 56,
-    "symbol": "DogeDash",
-    "decimals": 18,
-    "address": "0x7ae5709c585ccfb3e61ff312ec632c21a5f03f70"
-  },
-  {
-    "chainId": 56,
     "symbol": "MILE",
     "decimals": 18,
     "address": "0x7aed3e61e67ee1bd10f441f01bf261f6e1c72355"
