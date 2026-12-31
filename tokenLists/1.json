@@ -33271,5 +33271,23 @@
     "address": "0x63d74d22e689c715a04f2c13962b1f77f443d35b",
     "symbol": "DUSD",
     "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x34ed9e71449529e034d0326cfbb3b5ccdca00cbc",
+    "symbol": "REALT-S-19317-GABLE",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x3c56d5e887d8fa7ae1ba65bf7eccc25ec09eaf18",
+    "symbol": "REALT-S-9165-KENSIN",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xe3902e329ef2d3fd7666022c139d75bcc984b7a5",
+    "symbol": "REALT-S-15048-FREEL",
+    "decimals": 18
   }
 ]
