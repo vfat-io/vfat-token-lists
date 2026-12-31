@@ -2863,5 +2863,17 @@
     "address": "0x325ed5a3617b1eaab6ebeefcc2af084beef49ece",
     "symbol": "RAPH",
     "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0x72dc556fff14115c077a540921e5f35499a4dca7",
+    "symbol": "THRONE",
+    "decimals": 18
+  },
+  {
+    "chainId": 4663,
+    "address": "0xb2d1fa50508550b3488c0e9860d1f08937a29145",
+    "symbol": "EMPIREX",
+    "decimals": 18
   }
 ]

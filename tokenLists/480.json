@@ -202,5 +202,11 @@
     "address": "0x61d450a098b6a7f69fc4b98ce68198fe59768651",
     "symbol": "wCLP",
     "decimals": 18
+  },
+  {
+    "chainId": 480,
+    "address": "0x102d758f688a4c1c5a80b116bd945d4455460282",
+    "symbol": "USD₮0",
+    "decimals": 6
   }
 ]

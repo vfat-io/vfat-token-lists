@@ -100,5 +100,29 @@
     "address": "0x9e148c5716b5aadcfd3b71ceae9ee7a9e22c29e2",
     "symbol": "xAERO",
     "decimals": 18
+  },
+  {
+    "chainId": 99901,
+    "address": "0xf0394d1e25be152c9746791f5da3b287743f0e52",
+    "symbol": "POCKET",
+    "decimals": 18
+  },
+  {
+    "chainId": 99901,
+    "address": "0x0d442948a8748f0296af853c85ec054d875c010f",
+    "symbol": "LEASH",
+    "decimals": 18
+  },
+  {
+    "chainId": 99901,
+    "address": "0x8df4f39d592de2aaee15838b265c2392d19a4128",
+    "symbol": "e/acc",
+    "decimals": 18
+  },
+  {
+    "chainId": 99901,
+    "address": "0x736406736acfb7fc68ecc3cdc2595f9403f66d51",
+    "symbol": "Fuel",
+    "decimals": 18
   }
 ]

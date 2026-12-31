@@ -9538,5 +9538,29 @@
     "address": "0x6d80113e533a2c0fe82eabd35f1875dcea89ea97",
     "symbol": "aPolWMATIC",
     "decimals": 18
+  },
+  {
+    "chainId": 137,
+    "address": "0xb755506531786c8ac63b756bab1ac387bacb0c04",
+    "symbol": "ZARP",
+    "decimals": 18
+  },
+  {
+    "chainId": 137,
+    "address": "0xd76f5faf6888e24d9f04bf92a0c8b921fe4390e0",
+    "symbol": "wBRL",
+    "decimals": 18
+  },
+  {
+    "chainId": 137,
+    "address": "0x0000006238e3c7797ae71827da303560bae1b125",
+    "symbol": "BRS",
+    "decimals": 6
+  },
+  {
+    "chainId": 137,
+    "address": "0x59d9356e565ab3a36dd77763fc0d87feaf85508c",
+    "symbol": "USDM",
+    "decimals": 18
   }
 ]

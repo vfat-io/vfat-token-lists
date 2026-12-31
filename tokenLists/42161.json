@@ -2994,5 +2994,23 @@
     "address": "0xf912911c9c8d5131929c758e66e6dc54e65cf3ba",
     "symbol": "rTSLA",
     "decimals": 18
+  },
+  {
+    "chainId": 42161,
+    "address": "0x10dedcbc9601aec2a941edbb4d13fca7fc820f38",
+    "symbol": "XTEN",
+    "decimals": 6
+  },
+  {
+    "chainId": 42161,
+    "address": "0x4772d2e014f9fc3a820c444e3313968e9a5c8121",
+    "symbol": "yUSD",
+    "decimals": 18
+  },
+  {
+    "chainId": 42161,
+    "address": "0x12275dcb9048680c4be40942ea4d92c74c63b844",
+    "symbol": "eUSD",
+    "decimals": 18
   }
 ]

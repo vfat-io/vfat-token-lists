@@ -33121,5 +33121,155 @@
     "address": "0xf1c9acdc66974dfb6decb12aa385b9cd01190e38",
     "symbol": "osETH",
     "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x399b29975cbe313c56269cd5097f5ae097fa2741",
+    "symbol": "USDSM",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x8e2eed8b8b5e13ea7bf38e50d7821d2c57309072",
+    "symbol": "wSPCXx",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x8238884ec9668ef77b90c6dff4d1a9f4f4823bfe",
+    "symbol": "USDO",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xdd468a1ddc392dcdbef6db6e34e89aa338f9f186",
+    "symbol": "MUSD",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x99991c6aabba5a096f24f250b73580f5179b9999",
+    "symbol": "CAP",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x917cee801a67f933f2e6b33fc0cd1ed2d5909d88",
+    "symbol": "weETHs",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x72934cd27c70f69c55371ee5c744b27a758882e2",
+    "symbol": "STRN",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x6055dc6ff1077eebe5e6d2ba1a1f53d7ef8430de",
+    "symbol": "ES",
+    "decimals": 6
+  },
+  {
+    "chainId": 1,
+    "address": "0x6a89228055c7c28430692e342f149f37462b478b",
+    "symbol": "SPECTRA",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x0262e9374e95b9667b78136c3897cb4e4ef7f0c2",
+    "symbol": "FAKT",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x84eaac1b2dc3f84d92ff84c3ec205b1fa74671fc",
+    "symbol": "CAMP",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x50614cc8e44f7814549c223aa31db9296e58057c",
+    "symbol": "ALIGN",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x89a8c847f41c0dfa6c8b88638bacca8a0b777da7",
+    "symbol": "ELX",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xf1376bcef0f78459c0ed0ba5ddce976f1ddf51f4",
+    "symbol": "uniETH",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xe1b4d34e8754600962cd944b535180bd758e6c2e",
+    "symbol": "agETH",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x1a88df1cfe15af22b3c4c783d4e6f7f9e0c1885d",
+    "symbol": "stkGHO",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xecf3672a6d2147e2a77f07069fb48d8cf6f6fbf9",
+    "symbol": "InmETH",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x99999999999999cc837c997b882957dafdcb1af9",
+    "symbol": "WUSDN",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x94b888e11a9e960a9c3b3528eb6ac807b27ca62e",
+    "symbol": "InlsETH",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x99cd4ec3f88a45940936f469e4bb72a2a701eeb9",
+    "symbol": "stUSDS",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x547213367cfb08ab418e7b54d7883b2c2aa27fd7",
+    "symbol": "sUSDz",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xcfc5bd99915aaa815401c5a41a927ab7a38d29cf",
+    "symbol": "thUSD",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x01d33fd36ec67c6ada32cf36b31e88ee190b1839",
+    "symbol": "BRZ",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0xcccc62962d17b8914c62d74ffb843d73b2a3cccc",
+    "symbol": "cUSD",
+    "decimals": 18
+  },
+  {
+    "chainId": 1,
+    "address": "0x63d74d22e689c715a04f2c13962b1f77f443d35b",
+    "symbol": "DUSD",
+    "decimals": 18
   }
 ]

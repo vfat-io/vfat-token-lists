@@ -151,5 +151,11 @@
     "address": "0xdfad3b638fb77ccbd0712516877541cf7fa3341e",
     "symbol": "FUS",
     "decimals": 18
+  },
+  {
+    "chainId": 9745,
+    "address": "0x5c22b3cb1152d1eb77f5fadd4ea9504cde899dd4",
+    "symbol": "PLAZZY",
+    "decimals": 18
   }
 ]

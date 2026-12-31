@@ -39145,5 +39145,23 @@
     "address": "0x4be35ec329343d7d9f548d42b0f8c17fffe07db4",
     "symbol": "USDT.z",
     "decimals": 18
+  },
+  {
+    "chainId": 56,
+    "address": "0x253905a715d855c99661edc73261134eded405be",
+    "symbol": "TTWOB",
+    "decimals": 18
+  },
+  {
+    "chainId": 56,
+    "address": "0x7b0db77de2be91c91c7ee7622ffcd2b6e9bf57b1",
+    "symbol": "NVDLB",
+    "decimals": 18
+  },
+  {
+    "chainId": 56,
+    "address": "0x2117e8b79e8e176a670c9fcf945d4348556bffad",
+    "symbol": "EUL",
+    "decimals": 18
   }
 ]

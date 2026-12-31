@@ -6220,5 +6220,53 @@
     "address": "0x8d58c0c60b8d6b88fa98b291a646db34d0f98258",
     "symbol": "RLUSD",
     "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0xca5c7a459becaac1f2b5ee28bb8a29875b1a37a6",
+    "symbol": "BIRB",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0x72499bddb67f4ca150e1f522ca82c87bc9fb18c8",
+    "symbol": "BONK",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0x9e271ec4d66f2b400ad92de8a10e5c9c1914259c",
+    "symbol": "$UP",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0xd3679306360705ba3580bc4130b56460fb4e6926",
+    "symbol": "KOR",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0x157a6df6b74f4e5e45af4e4615fde7b49225a662",
+    "symbol": "ISLAND",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0x288f4eb27400fa220d14b864259ad1b7f77c1594",
+    "symbol": "KUDAI",
+    "decimals": 18
+  },
+  {
+    "chainId": 8453,
+    "address": "0x0000000f2eb9f69274678c76222b35eec7588a65",
+    "symbol": "yoUSD",
+    "decimals": 6
+  },
+  {
+    "chainId": 8453,
+    "address": "0x59d9356e565ab3a36dd77763fc0d87feaf85508c",
+    "symbol": "USDM",
+    "decimals": 18
   }
 ]
