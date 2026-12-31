@@ -6223,20 +6223,8 @@
   },
   {
     "chainId": 8453,
-    "address": "0xca5c7a459becaac1f2b5ee28bb8a29875b1a37a6",
-    "symbol": "BIRB",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
     "address": "0x72499bddb67f4ca150e1f522ca82c87bc9fb18c8",
     "symbol": "BONK",
-    "decimals": 18
-  },
-  {
-    "chainId": 8453,
-    "address": "0x9e271ec4d66f2b400ad92de8a10e5c9c1914259c",
-    "symbol": "$UP",
     "decimals": 18
   },
   {
