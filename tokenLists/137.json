@@ -1,12 +1,6 @@
 [
   {
     "chainId": 137,
-    "symbol": "POL",
-    "decimals": 18,
-    "address": "0x0000000000000000000000000000000000001010"
-  },
-  {
-    "chainId": 137,
     "symbol": "SIKKA",
     "decimals": 18,
     "address": "0x00658fc8ec685727f3f59d381b8ad8f5e0fedbc2"
@@ -3481,12 +3475,6 @@
     "symbol": "CADC",
     "decimals": 18,
     "address": "0x5d146d8b1dacb1ebba5cb005ae1059da8a1fbf57"
-  },
-  {
-    "chainId": 137,
-    "symbol": "MSC",
-    "decimals": 18,
-    "address": "0x5d2375c6af4b7de4e395ada20aab937895b4fa70"
   },
   {
     "chainId": 137,

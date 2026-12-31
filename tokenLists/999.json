@@ -120,12 +120,6 @@
     "chainId": 999
   },
   {
-    "address": "0x5804bf271d9e691611eea1267b24c1f3d0723639",
-    "symbol": "HWTR",
-    "decimals": 18,
-    "chainId": 999
-  },
-  {
     "decimals": 18,
     "symbol": "LIQD",
     "address": "0x1ecd15865d7f8019d546f76d095d9c93cc34edfa",
@@ -378,12 +372,6 @@
     "chainId": 999,
     "address": "0xe1fb1bc7a6d1b067defe7f9ce01ab4b5c931803f",
     "symbol": "fBOMB",
-    "decimals": 18
-  },
-  {
-    "chainId": 999,
-    "address": "0x4bb19336c973506b9405db586b7aee302a7cbcfc",
-    "symbol": "bbHLP",
     "decimals": 18
   },
   {
@@ -678,12 +666,6 @@
     "chainId": 999,
     "address": "0x093d672e382f149568f2fac65ca29eca55ecd5b1",
     "symbol": "DRIPPY",
-    "decimals": 18
-  },
-  {
-    "chainId": 999,
-    "address": "0x1145d266ad5a9411fd47ec4d4d48bc265682a1f6",
-    "symbol": "MRCY",
     "decimals": 18
   },
   {

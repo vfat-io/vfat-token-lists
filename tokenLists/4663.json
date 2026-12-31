@@ -1594,12 +1594,6 @@
   },
   {
     "chainId": 4663,
-    "address": "0x5b81efe5e0ba2b31c0ed843b908a2c45fe6e14c5",
-    "symbol": "astro",
-    "decimals": 9
-  },
-  {
-    "chainId": 4663,
     "address": "0xf086c53f2780e601f0d005fabb3ee5a220336062",
     "symbol": "COUPONS",
     "decimals": 18
@@ -1651,12 +1645,6 @@
     "address": "0x1249a3544fbdb3a81763550d3191dc3724f1d3ec",
     "symbol": "FROGE",
     "decimals": 18
-  },
-  {
-    "chainId": 4663,
-    "address": "0x5d9144d2d017386519a7134fcc7f1e4ba22f920c",
-    "symbol": "SHRUB",
-    "decimals": 9
   },
   {
     "chainId": 4663,

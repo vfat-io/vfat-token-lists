@@ -883,12 +883,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "BNV",
-    "decimals": 18,
-    "address": "0x072987d5b36ad8d45552aed98879a7101ccdd749"
-  },
-  {
-    "chainId": 1,
     "symbol": "SUKU",
     "decimals": 18,
     "address": "0x0763fdccf1ae541a5961815c0872a8c5bc6de4d7"
@@ -4225,12 +4219,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "FLOKIPUP",
-    "decimals": 9,
-    "address": "0x259fba5ae8b626483e1e589e8d60a5413a2157d2"
-  },
-  {
-    "chainId": 1,
     "symbol": "AXL",
     "decimals": 18,
     "address": "0x25b24b3c47918b7962b3e49c4f468367f73cc0e0"
@@ -5935,12 +5923,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "REALT-S-19317-GABLE",
-    "decimals": 18,
-    "address": "0x34ed9e71449529e034d0326cfbb3b5ccdca00cbc"
-  },
-  {
-    "chainId": 1,
     "symbol": "PLSD",
     "decimals": 12,
     "address": "0x34f0915a5f15a66eba86f6a58be1a471fb7836a7"
@@ -6844,12 +6826,6 @@
     "symbol": "BITBTC",
     "decimals": 18,
     "address": "0x3c513db8bdc3806e4489d62c3d549a5aaf6a4e97"
-  },
-  {
-    "chainId": 1,
-    "symbol": "REALT-S-9165-KENSIN",
-    "decimals": 18,
-    "address": "0x3c56d5e887d8fa7ae1ba65bf7eccc25ec09eaf18"
   },
   {
     "chainId": 1,
@@ -17350,12 +17326,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "SPROUT",
-    "decimals": 18,
-    "address": "0x9b8e9d523d1d6bc8eb209301c82c7d64d10b219e"
-  },
-  {
-    "chainId": 1,
     "symbol": "DOGEFI",
     "decimals": 18,
     "address": "0x9b9087756eca997c5d595c840263001c9a26646d"
@@ -25216,12 +25186,6 @@
   },
   {
     "chainId": 1,
-    "symbol": "REALT-S-15048-FREEL",
-    "decimals": 18,
-    "address": "0xe3902e329ef2d3fd7666022c139d75bcc984b7a5"
-  },
-  {
-    "chainId": 1,
     "symbol": "DFGL",
     "decimals": 18,
     "address": "0xe3a64a3c4216b83255b53ec7ea078b13f21a7dad"
@@ -26923,12 +26887,6 @@
     "symbol": "POWER",
     "decimals": 18,
     "address": "0xf2f9a7e93f845b3ce154efbeb64fb9346fcce509"
-  },
-  {
-    "chainId": 1,
-    "symbol": "DEFIDO",
-    "decimals": 9,
-    "address": "0xf32122561d51e891b823dec2b42f644884c1cd91"
   },
   {
     "chainId": 1,
@@ -28884,12 +28842,6 @@
     ]
   },
   {
-    "address": "0xbd730e618bcd88c82ddee52e10275cf2f88a4777",
-    "symbol": "VTIx",
-    "decimals": 18,
-    "chainId": 1
-  },
-  {
     "address": "0x167a6375da1efc4a5be0f470e73ecefd66245048",
     "symbol": "UNHx",
     "decimals": 18,
@@ -28971,15 +28923,6 @@
     ]
   },
   {
-    "address": "0xa90424d5d3e770e8644103ab503ed775dd1318fd",
-    "symbol": "PGx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
     "address": "0x02a6c1789c3b4fdb1a7a3dfa39f90e5d3c94f4f9",
     "symbol": "PMx",
     "decimals": 18,
@@ -29034,15 +28977,6 @@
     ]
   },
   {
-    "address": "0xc845b2894dbddd03858fd2d643b4ef725fe0849d",
-    "symbol": "NVDAx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
     "address": "0xf9523e369c5f55ad72dbaa75b0a9b92b3d8b147e",
     "symbol": "NVOx",
     "decimals": 18,
@@ -29063,24 +28997,6 @@
   {
     "address": "0xae2f842ef90c0d5213259ab82639d5bbf649b08e",
     "symbol": "MSTRx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
-    "address": "0x5621737f42dae558b81269fcb9e9e70c19aa6b35",
-    "symbol": "MSFTx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
-    "address": "0x96702be57cd9777f835117a809c7124fe4ec989a",
-    "symbol": "METAx",
     "decimals": 18,
     "chainId": 1,
     "tags": [
@@ -29135,15 +29051,6 @@
   {
     "address": "0x15059c599c16fd8f70b633ade165502d6402cd49",
     "symbol": "LINx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
-    "address": "0xd9fc3e075d45254a1d834fea18af8041207dea0a",
-    "symbol": "JPMx",
     "decimals": 18,
     "chainId": 1,
     "tags": [
@@ -29222,15 +29129,6 @@
   {
     "address": "0xeedb0273c5af792745180e9ff568cd01550ffa13",
     "symbol": "XOMx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
-    "address": "0x19c41ea77b34bbdee61c3a87a75d1abda2ed0be4",
-    "symbol": "LLYx",
     "decimals": 18,
     "chainId": 1,
     "tags": [
@@ -29319,15 +29217,6 @@
     ]
   },
   {
-    "address": "0x38bac69cbbd28156796e4163b2b6dcb81e336565",
-    "symbol": "AVGOx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
     "address": "0x12992613fdd35abe95dec5a4964331b1ee23b50d",
     "symbol": "BRK.Bx",
     "decimals": 18,
@@ -29384,15 +29273,6 @@
   {
     "address": "0x3557ba345b01efa20a1bddc61f573bfd87195081",
     "symbol": "AMZNx",
-    "decimals": 18,
-    "chainId": 1,
-    "tags": [
-      "stock"
-    ]
-  },
-  {
-    "address": "0xe92f673ca36c5e2efd2de7628f815f84807e803f",
-    "symbol": "GOOGLx",
     "decimals": 18,
     "chainId": 1,
     "tags": [

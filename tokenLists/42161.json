@@ -1339,11 +1339,6 @@
     "symbol": "svUSD"
   },
   {
-    "address": "0x66e535e8d2ebf13f49f3d49e5c50395a97c137b1",
-    "decimals": 18,
-    "symbol": "MOLTEN"
-  },
-  {
     "address": "0x643b34980e635719c15a2d4ce69571a258f940e9",
     "decimals": 18,
     "symbol": "EUROs"
@@ -1465,12 +1460,6 @@
   {
     "address": "0xb9c8f0d3254007ee4b98970b94544e473cd610ec",
     "symbol": "QI",
-    "decimals": 18,
-    "chainId": 42161
-  },
-  {
-    "address": "0x7f90122bf0700f9e7e1f688fe926940e8839f353",
-    "symbol": "2CRV",
     "decimals": 18,
     "chainId": 42161
   },
