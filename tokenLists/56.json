@@ -39163,5 +39163,11 @@
     "address": "0x2117e8b79e8e176a670c9fcf945d4348556bffad",
     "symbol": "EUL",
     "decimals": 18
+  },
+  {
+    "chainId": 56,
+    "address": "0x2abe412185365e04ba3998c894fc616ee58e8b89",
+    "symbol": "VRIA",
+    "decimals": 18
   }
 ]
