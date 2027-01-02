@@ -906,5 +906,25 @@
       }
     },
     "note": "Marked AMM-pair transfers charge a 1% buy/sell tax. The cited sell and buy receipts each contain recipient and tax-destination Transfer events from the same sender; both reproduce the 100 bps floor calculation exactly. Wallet and PoolManager transfers can be untaxed. Keep this token excluded from routing paths that assume unrestricted, untaxed transfers."
+  },
+  {
+    "address": "0x4db7374e966097be94c6680d49156d580f097bbf",
+    "symbol": "TIBBIR",
+    "chainId": 4663,
+    "decimals": 18,
+    "feeBps": 100,
+    "evidence": {
+      "txHash": "0xa80e1c2639187210071ba485a4bd64a2bc00dc96bebd1a4b2d1149c4a29ce561",
+      "blockNumber": 151372715,
+      "explorer": "https://robinhoodchain.blockscout.com/tx/0xa80e1c2639187210071ba485a4bd64a2bc00dc96bebd1a4b2d1149c4a29ce561",
+      "sender": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
+      "recipient": "0xddf77edf3716d1a1d698ca1a4c0a4597ad3e3f15",
+      "requestedAmount": "45049954081353741825",
+      "transferToRecipient": "44599454540540204407",
+      "transferToTaxDestination": "450499540813537418",
+      "taxDestination": "0x85a4b39e88228afc40892092da3c6dbbc1daa96f",
+      "computation": "The pool reported 45049954081353741825 on collection. The tax was floor(45049954081353741825 * 100 / 10000) = 450499540813537418, leaving 44599454540540204407 for the recipient."
+    },
+    "note": "TIBBIR fees depend on the venue and transfer direction. This Uniswap V3 pool paid out 1% less TIBBIR on both fee collection (block log indices 13 and 14) and liquidity withdrawal (37 and 38). At block 151367694, quoteFee returned 1% from the pool to the Sickle and zero for both the reverse transfer and wallet funding of the Sickle."
   }
 ]
